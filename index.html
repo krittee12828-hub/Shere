@@ -340,6 +340,7 @@ kbd{background:var(--gray-bg);border:1px solid var(--line);border-bottom-width:2
 <div id="modals"></div>
 <div id="toasts"></div>
 
+<script id="gasBoot">/*GAS_BOOT*/</script>
 <script type="text/plain" id="gsCode">/**
  * =====================================================================
  *  ระบบบริหารจัดการวงแชร์ (Share Management System) — Backend v2
@@ -361,7 +362,7 @@ kbd{background:var(--gray-bg);border:1px solid var(--line);border-bottom-width:2
  * =====================================================================
  */
 
-var APP_VERSION = '2.5.0';
+var APP_VERSION = '2.6.0';
 var TZ = 'Asia/Bangkok';
 var MAX_SLIP_BYTES = 4 * 1024 * 1024;
 var PW_ROUNDS = 500;
@@ -450,7 +451,48 @@ var ACTIONS = {
   exportAll: { fn: apiExportAll }
 };
 
-function doGet(e) { return json_(handle_({ action: 'ping' })); }
+/* ====================== เปิดระบบจากลิงก์เดียว (เว็บแอป Apps Script) ======================
+ * ถ้าเพิ่มไฟล์ HTML ชื่อ "index" (เนื้อหา = ระบบวงแชร์.html) ไว้ในโปรเจกต์ Apps Script นี้
+ * ลิงก์เว็บแอป …/exec จะเปิดหน้าระบบได้ทันทีบนทุกเครื่อง เชื่อมกับ Google Sheet นี้โดยอัตโนมัติ ไม่ต้องตั้งค่า
+ *   …/exec                     → ระบบครบทุกส่วน (ส่วนจัดการต้องใส่รหัส)
+ *   …/exec?view=1              → ส่วนที่ 1 ดูสถานะอย่างเดียว (ส่งให้สมาชิก)
+ *   …/exec?view=1&share=รหัสวง  → เปิดสถานะของวงนั้นทันที
+ *   …/exec?action=ping         → ตรวจการเชื่อมต่อ (JSON) */
+function doGet(e) {
+  var p = (e && e.parameter) || {};
+  if (p.action || p.format === 'json') return json_(handle_({ action: p.action === 'info' ? 'info' : 'ping' }));
+  var html = appHtml_();
+  if (!html || html.indexOf(BOOT_MARK) < 0) return HtmlService.createHtmlOutput(noHtmlPage_()).setTitle('ระบบบริหารจัดการวงแชร์').addMetaTag('viewport', 'width=device-width, initial-scale=1');
+  var boot = { url: appUrl_(), view: p.view === '1' || p.view === 'true', page: /^[a-z]{2,20}$/.test(p.page || '') ? p.page : '', share: /^[A-Za-z0-9\-]{1,40}$/.test(p.share || '') ? p.share : '' };
+  var js = 'window.GAS_BOOT=' + JSON.stringify(boot).replace(/</g, '\\u003c') + ';';
+  var title = 'ระบบบริหารจัดการวงแชร์';
+  try { if (initialized_()) title = props_().getProperty('SYSTEM_NAME') || title; } catch (x) { }
+  var mk = BOOT_MARK, at = html.indexOf(mk);   // แทนเฉพาะตำแหน่งแรก (สคริปต์ gasBoot ในหน้า)
+  return HtmlService.createHtmlOutput(html.slice(0, at) + js + html.slice(at + mk.length))
+    .setTitle(title).addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
+/** ช่องทางเรียก API จากหน้าที่เปิดผ่านลิงก์ Apps Script (google.script.run) */
+function apiRun(body) {
+  var req;
+  try { req = JSON.parse(body || '{}'); } catch (x) { return JSON.stringify({ ok: false, error: 'รูปแบบคำขอไม่ถูกต้อง', code: 400 }); }
+  return JSON.stringify(handle_(req));
+}
+var BOOT_MARK = '/*GAS' + '_BOOT*/';
+function appHtml_() { try { return HtmlService.createHtmlOutputFromFile('index').getContent(); } catch (e) { return ''; } }
+function hasHtml_() {
+  var c = CacheService.getScriptCache(), k = 'hasHtml_' + APP_VERSION, v = c.get(k);
+  if (v === null || v === undefined) { v = appHtml_().indexOf(BOOT_MARK) >= 0 ? '1' : '0'; c.put(k, v, 60); }
+  return v === '1';
+}
+function appUrl_() { try { return ScriptApp.getService().getUrl() || ''; } catch (e) { return ''; } }
+function noHtmlPage_() {
+  return '<div style="font-family:sans-serif;max-width:560px;margin:40px auto;padding:0 16px;line-height:1.7">' +
+    '<h2>✅ เชื่อมต่อ Apps Script ได้แล้ว (เวอร์ชัน ' + APP_VERSION + ')</h2>' +
+    '<p>ลิงก์นี้ใช้เป็น URL ฐานข้อมูลได้เลย หากต้องการให้ลิงก์นี้เปิดหน้าระบบได้ทันทีบนทุกเครื่อง:</p>' +
+    '<ol><li>ใน Apps Script กด <b>+</b> ข้างคำว่า ไฟล์ → <b>HTML</b> ตั้งชื่อ <b>index</b></li><li>วางเนื้อหาทั้งหมดของไฟล์ <b>ระบบวงแชร์.html</b> แล้วกดบันทึก</li>' +
+    '<li>Deploy เวอร์ชันใหม่ (จัดการการทำให้ใช้งานได้ → แก้ไข → เวอร์ชันใหม่)</li></ol></div>';
+}
 
 function doPost(e) {
   var req;
@@ -705,6 +747,7 @@ function syncProps_() { // ค่าที่ใช้บ่อยเก็บ�
   var c = config_(), p = props_();
   if (c.initialized === 'yes') p.setProperty('INITIALIZED', 'yes');
   if (c.manager_name) p.setProperty('MANAGER_NAME', c.manager_name);
+  if (c.system_name) p.setProperty('SYSTEM_NAME', c.system_name);
   if (!p.getProperty('LAST_CHANGE')) p.setProperty('LAST_CHANGE', c.last_change || now_());
   if (c.pw_generation && !p.getProperty('PW_GEN')) p.setProperty('PW_GEN', c.pw_generation);
 }
@@ -973,7 +1016,7 @@ function apiInfo() {
   if (!initialized_()) { var pg = apiPing(); pg.last_change = ''; return pg; }
   var c;
   try { c = config_(); } catch (e) { props_().deleteProperty('INITIALIZED'); var pg2 = apiPing(); pg2.last_change = ''; return pg2; }
-  return { app: 'share-management-system', version: APP_VERSION, initialized: true, has_spreadsheet: true, system_name: c.system_name || 'ระบบบริหารจัดการวงแชร์', manager_name: c.manager_name || '', display: display_(), last_change: lastChange_(), timezone: TZ, server_time: now_() };
+  return { app: 'share-management-system', version: APP_VERSION, initialized: true, has_spreadsheet: true, system_name: c.system_name || 'ระบบบริหารจัดการวงแชร์', manager_name: c.manager_name || '', display: display_(), last_change: lastChange_(), timezone: TZ, server_time: now_(), app_url: appUrl_(), has_html: hasHtml_() };
 }
 
 function apiOverview() {
@@ -1678,7 +1721,7 @@ function apiSaveConfig(d, actor) {
   if (!name) fail('กรุณาระบุชื่อระบบ');
   var days = intIn_(d.reminder_days_before, 0, 30, 'จำนวนวันแจ้งเตือนล่วงหน้า'), tpl = str_(d.reminder_template, 3000);
   if (!tpl) fail('กรุณาระบุข้อความแจ้งเตือน');
-  setConfig_('system_name', name); setConfig_('manager_name', str_(d.manager_name, 60) || 'ท้าวแชร์'); props_().setProperty('MANAGER_NAME', str_(d.manager_name, 60) || 'ท้าวแชร์');
+  setConfig_('system_name', name); setConfig_('manager_name', str_(d.manager_name, 60) || 'ท้าวแชร์'); props_().setProperty('MANAGER_NAME', str_(d.manager_name, 60) || 'ท้าวแชร์'); props_().setProperty('SYSTEM_NAME', name);
   setConfig_('reminder_days_before', days); setConfig_('reminder_template', tpl);
   audit_(actor, 'UPDATE_CONFIG', 'config', '', '', { system_name: before.system_name, manager_name: before.manager_name, reminder_days_before: before.reminder_days_before }, { system_name: name, manager_name: str_(d.manager_name, 60), reminder_days_before: days });
   return apiGetConfig();
@@ -1749,12 +1792,19 @@ function authorize() { getSS_(true); DriveApp.getRootFolder(); CacheService.getS
    ส่วนที่ 1 ดูสถานะการชำระ (ไม่ต้องเข้าสู่ระบบ) · ส่วนที่ 2 ส่วนจัดการของท้าวแชร์
    ข้อมูลทั้งหมดเก็บใน Google Sheet ผ่าน Google Apps Script Web App
    ===================================================================== */
-const APP_VERSION = '2.5.0';
+const APP_VERSION = '2.6.0';
 // ค่าที่ฝังในไฟล์ (สร้างจากเมนู "ตั้งค่าฐานข้อมูล" → "ไฟล์ HTML พร้อมใช้งาน")
 const EMBEDDED_API_URL = '';
 const EMBEDDED_VIEW_ONLY = false;
+// เปิดจากลิงก์เว็บแอป Apps Script (…/exec) → เชื่อม Google Sheet อัตโนมัติ ไม่ต้องตั้งค่าในแต่ละเครื่อง
+const GAS = window.GAS_BOOT || null;
+const IN_GAS = !!(GAS && window.google && google.script && google.script.run);
+const QS = new URLSearchParams(location.search);
+const VIEW_ONLY = EMBEDDED_VIEW_ONLY || !!(GAS && GAS.view) || QS.get('view') === '1';
 // สำเนาไฟล์ต้นฉบับ ใช้สร้างไฟล์พร้อมใช้งาน
 const PRISTINE_HTML = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+// ที่เก็บข้อมูลในเครื่อง (ถ้าเบราว์เซอร์ไม่อนุญาต เช่น บางโหมดของ iPhone ใช้หน่วยความจำชั่วคราวแทน)
+const LS = (() => { try { const k = '__share_t'; localStorage.setItem(k, '1'); localStorage.removeItem(k); return localStorage; } catch (e) { const m = new Map(); return { getItem: k => m.has(k) ? m.get(k) : null, setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) }; } })();
 const LS_URL = 'shareApp.apiUrl', LS_ACTOR = 'shareApp.actor', LS_ME = 'shareApp.me', LS_TOKEN = 'shareApp.manageToken', LS_CACHE = 'shareApp.cache', LS_INFO = 'shareApp.info', LS_REM = 'shareApp.remember';
 
 /* ---------- ป้องกันการเปิดเครื่องมือนักพัฒนา (F12) / คลิกขวา / ดูซอร์สโค้ด / คัดลอกโค้ด ---------- */
@@ -1944,7 +1994,10 @@ function tableHTML(cols, rows, { empty = 'ไม่พบข้อมูล', fo
 }
 const statCard = (label, value, icon, color = '', sub = '', link = '') => `<div class="stat ${link ? 'link' : ''}" ${link ? `data-go="${esc(link)}"` : ''}><div class="si ${color}">${ic(icon)}</div><div style="min-width:0"><div class="sl">${esc(label)}</div><div class="sv num">${value}</div>${sub ? `<div class="ss">${sub}</div>` : ''}</div></div>`;
 function copyText(t) {
-  if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(t);
+  if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(t).catch(() => copyFallback(t));
+  return copyFallback(t);
+}
+function copyFallback(t) {
   const ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select();
   try { document.execCommand('copy'); } finally { ta.remove(); }
   return Promise.resolve();
@@ -2054,6 +2107,8 @@ function setupGuideHTML() {
     <li><b>เปิด Apps Script</b><span>เมนู <kbd>ส่วนขยาย</kbd> → <kbd>Apps Script</kbd> ลบโค้ดเดิมในไฟล์ Code.gs ออกทั้งหมด</span></li>
     <li><b>วางโค้ดระบบแล้วบันทึก</b><span>กดปุ่มด้านล่างเพื่อคัดลอกโค้ด แล้ววางในไฟล์ Code.gs กด <kbd>บันทึก</kbd></span>
       <div class="row mt-s"><button class="btn sm primary" data-gs="copy">${ic('copy')} คัดลอกโค้ด Apps Script</button><button class="btn sm" data-gs="dl">${ic('download')} ดาวน์โหลด Code.gs</button></div></li>
+    <li><b>เพิ่มไฟล์หน้าระบบ (แนะนำ · ลิงก์เดียวใช้ได้ทุกเครื่อง)</b><span>กด <kbd>+</kbd> ข้างคำว่า “ไฟล์” → <kbd>HTML</kbd> ตั้งชื่อ <b>index</b> แล้ววางเนื้อหาไฟล์ระบบทั้งหมด กด <kbd>บันทึก</kbd> — ลิงก์เว็บแอปจะเปิดหน้าระบบได้ทันทีบนทุกเครื่อง ไม่ต้องตั้งค่าแต่ละเครื่อง</span>
+      <div class="row mt-s"><button class="btn sm" data-gs="html">${ic('download')} ดาวน์โหลด index.html</button></div></li>
     <li><b>Deploy เป็นเว็บแอป</b><span>กด <kbd>การทำให้ใช้งานได้</kbd> → <kbd>การทำให้ใช้งานได้รายการใหม่</kbd> → เลือกประเภท <kbd>เว็บแอป</kbd><br>• ดำเนินการในฐานะ: <b>ฉัน (Me)</b><br>• ผู้ที่มีสิทธิ์เข้าถึง: <b>ทุกคน (Anyone)</b><br>กด Deploy แล้วอนุญาตสิทธิ์ (ถ้ามีหน้าเตือน ให้กด “ขั้นสูง” → “ไปที่โปรเจกต์”)</span></li>
     <li><b>คัดลอก URL เว็บแอป</b><span>URL จะมีรูปแบบ https://script.google.com/macros/s/…/exec</span></li>
     <li><b>เชื่อมต่อและติดตั้งฐานข้อมูล</b><span>วาง URL ในช่อง “เชื่อมต่อฐานข้อมูล Google Sheet” ในหน้านี้ แล้วกดเชื่อมต่อ → ติดตั้งฐานข้อมูล ระบบจะสร้างชีต หัวคอลัมน์ และโฟลเดอร์เก็บหลักฐานให้อัตโนมัติ</span></li>
@@ -2064,7 +2119,9 @@ function setupGuideHTML() {
 function bindGuide(root) {
   root.addEventListener('click', e => {
     const b = e.target.closest('[data-gs]'); if (!b) return;
+    if (b.dataset.gs !== 'html' && !gsCode().trim()) return toast('ไฟล์ที่เปิดอยู่ไม่มีโค้ด Apps Script — ใช้ไฟล์ Code.gs ที่ได้รับมา', 'err', 6000);
     if (b.dataset.gs === 'copy') copyText(gsCode()).then(() => toast('คัดลอกโค้ด Apps Script แล้ว นำไปวางในไฟล์ Code.gs')).catch(() => toast('คัดลอกไม่สำเร็จ กรุณาใช้ปุ่มดาวน์โหลด', 'err'));
+    else if (b.dataset.gs === 'html') download('index.html', gasIndexHTML(), 'text/html;charset=utf-8');
     else download('Code.gs', gsCode(), 'text/plain;charset=utf-8');
   });
 }
@@ -2073,11 +2130,15 @@ function showGuide() {
   bindGuide(m.el);
 }
 
+/** ต้นฉบับไฟล์ระบบ (ตัดค่าที่ Apps Script ใส่ให้ตอนเปิดผ่านลิงก์ออก) */
+function cleanHTML() { return PRISTINE_HTML.replace(/(<script id="gasBoot">)[\s\S]*?(<\/script>)/, '$1/*GAS' + '_BOOT*/$2'); }
+/** ไฟล์ index สำหรับวางใน Apps Script (ลิงก์เดียวเปิดได้ทุกเครื่อง) — ไม่ฝัง URL และตัดสำเนา Code.gs ออกเพื่อให้ไฟล์เล็กลง */
+function gasIndexHTML() { return cleanHTML().replace(/<script type="text\/plain" id="gsCode">[\s\S]*?<\/script>/, '<script type="text/plain" id="gsCode"><' + '/script>'); }
 /** สร้างไฟล์ HTML ชุดใหม่ที่ฝัง URL (และโหมดดูอย่างเดียว) ไว้ เปิดแล้วใช้งานได้ทันที */
 function buildConfiguredHTML(url, viewOnly) {
   if (!/^https?:\/\/[^\s'"\\<>]+$/.test(url)) throw new Error('URL ไม่ถูกต้อง');
   const put = (html, key, val) => { const i = html.indexOf(key); if (i < 0) throw new Error('ไม่พบตำแหน่งตั้งค่าในไฟล์'); const j = html.indexOf(';', i); return html.slice(0, i) + key + val + html.slice(j); };
-  let html = put(PRISTINE_HTML, 'const EMBEDDED' + '_API_URL = ', "'" + url + "'");
+  let html = put(cleanHTML(), 'const EMBEDDED' + '_API_URL = ', "'" + url + "'");
   html = put(html, 'const EMBEDDED' + '_VIEW_ONLY = ', viewOnly ? 'true' : 'false');
   if (viewOnly) html = html.replace(/<script type="text\/plain" id="gsCode">[\s\S]*?<\/script>/, '<script type="text/plain" id="gsCode"><' + '/script>');
   return html;
@@ -2248,19 +2309,20 @@ function reminderModal(rows, mode) {
 /* ---------------- state ---------------- */
 const S = { dirtyAt: 0, info: null, infoErr: null, page: '', params: {}, seq: 0, f: {}, lastChange: '', pulseTimer: null, stale: false, lookups: null, ov: null };
 const filt = (page, defaults) => (S.f[page] = Object.assign({}, defaults, S.f[page] || {}));
-const actorName = () => localStorage.getItem(LS_ACTOR) || (S.info && S.info.manager_name) || 'ท้าวแชร์';
+const actorName = () => LS.getItem(LS_ACTOR) || (S.info && S.info.manager_name) || 'ท้าวแชร์';
 
 /* ---------------- API ---------------- */
 const API = {
   // ใช้ URL ที่ฝังในไฟล์เป็นค่าหลัก เว้นแต่ผู้ใช้เปลี่ยน URL บนเครื่องนี้เอง
   get url() {
-    const u = localStorage.getItem(LS_URL) || '', base = localStorage.getItem(LS_URL + '.base') || '';
+    if (IN_GAS) return GAS.url || 'apps-script';
+    const u = LS.getItem(LS_URL) || '', base = LS.getItem(LS_URL + '.base') || '';
     if (EMBEDDED_API_URL && (!u || base !== EMBEDDED_API_URL)) return EMBEDDED_API_URL;
     return u;
   },
-  set url(v) { localStorage.setItem(LS_URL, v); localStorage.setItem(LS_URL + '.base', EMBEDDED_API_URL); },
-  get token() { return localStorage.getItem(LS_TOKEN) || ''; },
-  set token(v) { v ? localStorage.setItem(LS_TOKEN, v) : localStorage.removeItem(LS_TOKEN); },
+  set url(v) { if (IN_GAS) return; LS.setItem(LS_URL, v); LS.setItem(LS_URL + '.base', EMBEDDED_API_URL); },
+  get token() { return LS.getItem(LS_TOKEN) || ''; },
+  set token(v) { v ? LS.setItem(LS_TOKEN, v) : LS.removeItem(LS_TOKEN); },
   busy: 0,
   /** อ่านข้อมูล: แสดงผลจากแคชในเครื่องทันที แล้วอัปเดตจากเซิร์ฟเวอร์เบื้องหลัง (stale-while-revalidate) */
   async call(action, data = {}, opt = {}) {
@@ -2294,8 +2356,9 @@ const API = {
     let text;
     this.busy++; if (!opt.silent) setSync('busy');
     try {
-      const res = await fetch(url, { method: 'POST', body: JSON.stringify({ action, token: this.token, actor: actorName(), data }), signal: ctrl.signal, redirect: 'follow' });
-      text = await res.text();
+      const body = JSON.stringify({ action, token: this.token, actor: actorName(), data });
+      if (IN_GAS && (!opt.url || opt.url === API.url)) text = await gasRun(body, ctrl.signal);
+      else { const res = await fetch(url, { method: 'POST', body, signal: ctrl.signal, redirect: 'follow' }); text = await res.text(); }
     } catch (e) {
       setSync('err');
       throw new AppError(e.name === 'AbortError' ? 'เซิร์ฟเวอร์ตอบสนองช้าเกินไป กรุณาลองใหม่อีกครั้ง' : 'เชื่อมต่อฐานข้อมูลไม่ได้ — ตรวจสอบอินเทอร์เน็ต, URL และการ Deploy (ผู้มีสิทธิ์เข้าถึง: ทุกคน)', 'NETWORK');
@@ -2314,6 +2377,13 @@ const API = {
     return j.data;
   }
 };
+/** เรียก API ผ่าน google.script.run (เมื่อเปิดจากลิงก์ Apps Script) */
+function gasRun(body, signal) {
+  return new Promise((resolve, reject) => {
+    if (signal) signal.addEventListener('abort', () => { const e = new Error('timeout'); e.name = 'AbortError'; reject(e); });
+    google.script.run.withSuccessHandler(resolve).withFailureHandler(e => reject(new Error((e && e.message) || String(e)))).apiRun(body);
+  });
+}
 /* ---------- แคชข้อมูลในเครื่อง (เพื่อให้เปิดหน้าได้ทันที) ---------- */
 const READS = new Set(['info', 'overview', 'shareStatus', 'memberStatus', 'dashboard', 'lookups', 'listShares', 'getShare', 'listMembers', 'memberDetail', 'paymentBoard', 'listReminders', 'auditLog', 'getConfig', 'getDisplay', 'txHistory']);
 const PERSIST = new Set(['info', 'overview', 'shareStatus', 'memberStatus']);   // ข้อมูลสาธารณะเท่านั้นที่เก็บข้ามการเปิดไฟล์
@@ -2331,17 +2401,17 @@ function persistCache() {
     try {
       const o = {};
       // ข้อมูลส่วนจัดการเก็บข้ามการเปิดไฟล์เฉพาะเมื่อเลือก "จดจำในเครื่องนี้" (เครื่องของท้าวแชร์เอง)
-      const keepManage = API.token && localStorage.getItem(LS_REM) === '1';
+      const keepManage = API.token && LS.getItem(LS_REM) === '1';
       CACHE.forEach((v, k) => { const a = k.split('|')[1]; if ((PERSIST.has(a) || (keepManage && READS.has(a))) && v.s.length < 300000) o[k] = { t: v.t, s: v.s }; });
-      try { localStorage.setItem(LS_CACHE, JSON.stringify(o)); }
-      catch (e) { Object.keys(o).forEach(k => { if (!PERSIST.has(k.split('|')[1])) delete o[k]; }); localStorage.setItem(LS_CACHE, JSON.stringify(o)); }   // พื้นที่ไม่พอ → เก็บเฉพาะข้อมูลสาธารณะ
+      try { LS.setItem(LS_CACHE, JSON.stringify(o)); }
+      catch (e) { Object.keys(o).forEach(k => { if (!PERSIST.has(k.split('|')[1])) delete o[k]; }); LS.setItem(LS_CACHE, JSON.stringify(o)); }   // พื้นที่ไม่พอ → เก็บเฉพาะข้อมูลสาธารณะ
     } catch (e) { }
   }, 400);
 }
-(function loadCache() { try { const o = JSON.parse(localStorage.getItem(LS_CACHE) || '{}'); Object.keys(o).forEach(k => CACHE.set(k, { t: 1, s: o[k].s })); } catch (e) { } })();
+(function loadCache() { try { const o = JSON.parse(LS.getItem(LS_CACHE) || '{}'); Object.keys(o).forEach(k => CACHE.set(k, { t: 1, s: o[k].s })); } catch (e) { } })();
 function dropManageCache() {
   CACHE.forEach((v, k) => { if (!PERSIST.has(k.split('|')[1])) CACHE.delete(k); });
-  localStorage.removeItem(LS_REM); persistCache();
+  LS.removeItem(LS_REM); persistCache();
 }
 /* โหลดหน้าที่น่าจะเปิดต่อไว้ล่วงหน้า (เบื้องหลัง) — กดเมนูแล้วขึ้นทันที */
 const PREFETCH = () => [['dashboard', {}], ['lookups', {}], ['listMembers', {}], ['listShares', {}], ['paymentBoard', { share_id: '', period: 'open' }], ['listReminders', { share_id: '' }], ['getConfig', {}], ['getDisplay', {}]];
@@ -2392,38 +2462,38 @@ const manageLocked = () => dbReady() && !API.token;
    ===================================================================== */
 const PAGES = {};
 const NAV_VIEW = ['—ส่วนที่ 1 · ดูสถานะการชำระ', ['overview', 'แดชบอร์ดสรุปวง', 'home'], ['status', 'สถานะการชำระรายวง', 'list'], ['mystatus', 'ค้นหาสถานะของฉัน', 'search'], '—ช่วยเหลือ', ['help', 'คู่มือการใช้งาน', 'help']];
-const NAV_MANAGE = ['—ภาพรวม', ['dashboard', 'แดชบอร์ดท้าวแชร์', 'grid'], '—จัดการวงแชร์', ['shares', 'วงแชร์', 'layers'], ['members', 'สมาชิก', 'users'], ['payments', 'บันทึกการชำระ', 'check'], ['reminders', 'ติดตาม/ทวงถาม', 'send'], '—รายงาน', ['reports', 'รายงาน', 'chart'], ['audit', 'ประวัติการแก้ไข', 'clock'], '—ตั้งค่าระบบ', ['display', 'การแสดงผลหน้าสมาชิก', 'eye'], ['settings', 'ตั้งค่าระบบ', 'settings'], ['setup', 'ตั้งค่าฐานข้อมูล', 'database'], '—ช่วยเหลือ', ['help', 'คู่มือการใช้งาน', 'help']];
+const NAV_MANAGE = ['—ภาพรวม', ['dashboard', 'แดชบอร์ดท้าวแชร์', 'grid'], '—จัดการวงแชร์', ['shares', 'วงแชร์', 'layers'], ['members', 'สมาชิก', 'users'], ['payments', 'บันทึกการชำระ', 'check'], ['reminders', 'ติดตาม/ทวงถาม', 'send'], '—รายงาน', ['reports', 'รายงาน', 'chart'], ['audit', 'ประวัติการแก้ไข', 'clock'], '—ตั้งค่าระบบ', ['links', 'ลิงก์ใช้งานหลายเครื่อง', 'link'], ['display', 'การแสดงผลหน้าสมาชิก', 'eye'], ['settings', 'ตั้งค่าระบบ', 'settings'], ['setup', 'ตั้งค่าฐานข้อมูล', 'database'], '—ช่วยเหลือ', ['help', 'คู่มือการใช้งาน', 'help']];
 const BOTTOM_VIEW = [['overview', 'สรุปวง', 'home'], ['status', 'สถานะรายวง', 'list'], ['mystatus', 'ของฉัน', 'search']];
 const BOTTOM_MANAGE = [['dashboard', 'แดชบอร์ด', 'grid'], ['shares', 'วงแชร์', 'layers'], ['payments', 'บันทึกชำระ', 'check'], ['members', 'สมาชิก', 'users']];
 const disp = () => (S.info && S.info.display) || { page_status: true, page_mystatus: true };
 const pageAllowed = id => {
   const p = PAGES[id];
   if (!p) return false;
-  if (EMBEDDED_VIEW_ONLY && (p.sec === 'manage' || p.sec === 'setup')) return false;
+  if (VIEW_ONLY && (p.sec === 'manage' || p.sec === 'setup')) return false;
   if (id === 'status' && disp().page_status === false) return false;
   if (id === 'mystatus' && disp().page_mystatus === false) return false;
   return true;
 };
-const defaultPage = () => API.url ? 'overview' : (EMBEDDED_VIEW_ONLY ? 'overview' : 'setup');
+const defaultPage = () => API.url ? 'overview' : (VIEW_ONLY ? 'overview' : 'setup');
 const modeOf = id => { const sec = (PAGES[id] || {}).sec; return sec === 'manage' || sec === 'setup' ? 'manage' : (sec === 'help' ? (S.mode || 'view') : 'view'); };
 
 function buildShell() {
   const name = (S.info && S.info.system_name) || 'ระบบบริหารจัดการวงแชร์';
-  const mode = EMBEDDED_VIEW_ONLY ? 'view' : (S.mode || 'view');
+  const mode = VIEW_ONLY ? 'view' : (S.mode || 'view');
   $('#brandName').textContent = name; document.title = name;
-  $('#brandRole').textContent = EMBEDDED_VIEW_ONLY ? 'หน้าดูสถานะการชำระ' : (S.info && S.info.manager_name ? 'ท้าวแชร์: ' + S.info.manager_name : 'วงแชร์');
-  $('#modeSwitch').classList.toggle('hidden', EMBEDDED_VIEW_ONLY);
+  $('#brandRole').textContent = VIEW_ONLY ? 'หน้าดูสถานะการชำระ' : (S.info && S.info.manager_name ? 'ท้าวแชร์: ' + S.info.manager_name : 'วงแชร์');
+  $('#modeSwitch').classList.toggle('hidden', VIEW_ONLY);
   $$('#modeSwitch button').forEach(b => { b.classList.toggle('on', b.dataset.mode === mode); b.setAttribute('aria-selected', b.dataset.mode === mode); });
   const items = (mode === 'manage' ? NAV_MANAGE : NAV_VIEW);
   $('#nav').innerHTML = items.map(n => typeof n === 'string' ? `<div class="nav-sec">${esc(n.slice(1))}</div>` : (pageAllowed(n[0]) ? `<a href="#/${n[0]}" data-page="${n[0]}">${ic(n[2])}<span>${esc(n[1])}</span></a>` : '')).join('');
   const bottom = (mode === 'manage' ? BOTTOM_MANAGE : BOTTOM_VIEW).filter(n => pageAllowed(n[0]));
   $('#bottomNav').innerHTML = bottom.map(n => `<a href="#/${n[0]}" data-page="${n[0]}">${ic(n[2])}<span>${esc(n[1])}</span></a>`).join('')
-    + (mode === 'manage' ? `<a href="#" data-menu>${ic('menu')}<span>เมนูทั้งหมด</span></a>` : (EMBEDDED_VIEW_ONLY ? '' : `<a href="#/dashboard" data-page="__manage">${ic('settings')}<span>จัดการระบบ</span></a>`));
+    + (mode === 'manage' ? `<a href="#" data-menu>${ic('menu')}<span>เมนูทั้งหมด</span></a>` : (VIEW_ONLY ? '' : `<a href="#/dashboard" data-page="__manage">${ic('settings')}<span>จัดการระบบ</span></a>`));
   const cur = (PAGES[S.page] || {}).nav || S.page;
   $$('#nav a, #bottomNav a').forEach(a => a.classList.toggle('active', a.dataset.page === cur));
   $('#sideAvatar').innerHTML = ic(mode === 'manage' ? 'settings' : 'eye');
-  $('#sideName').textContent = EMBEDDED_VIEW_ONLY ? 'โหมดดูสถานะ' : (mode === 'manage' ? 'ส่วนจัดการระบบ' : 'ส่วนดูสถานะการชำระ');
-  $('#sideUser').textContent = EMBEDDED_VIEW_ONLY ? 'สำหรับสมาชิกในวง' : (mode === 'manage' ? 'ผู้บันทึก: ' + actorName() : 'สำหรับสมาชิกในวง');
+  $('#sideName').textContent = VIEW_ONLY ? 'โหมดดูสถานะ' : (mode === 'manage' ? 'ส่วนจัดการระบบ' : 'ส่วนดูสถานะการชำระ');
+  $('#sideUser').textContent = VIEW_ONLY ? 'สำหรับสมาชิกในวง' : (mode === 'manage' ? 'ผู้บันทึก: ' + actorName() : 'สำหรับสมาชิกในวง');
   $('#lockBtn').classList.toggle('hidden', !(mode === 'manage' && API.token));
   if (!API.url) setSync('');
 }
@@ -2470,9 +2540,9 @@ async function renderPage(silent) {
 }
 function refreshPage(silent) { if (S.page) return renderPage(!!silent); }
 function notReadyHTML() {
-  if (!API.url) return `<div class="card center" style="padding:40px 20px">${ic('database', 'big')}<h2>ยังไม่ได้เชื่อมต่อฐานข้อมูล</h2><p class="muted">ตั้งค่าครั้งแรกครั้งเดียว ระบบจะบันทึกข้อมูลลง Google Sheet ของคุณอัตโนมัติ</p>${EMBEDDED_VIEW_ONLY ? '' : `<a class="btn primary" href="#/setup">${ic('database')} ไปที่ตั้งค่าฐานข้อมูล</a>`}</div>`;
-  if (S.infoErr) return `<div class="card"><div class="alert err">${ic('alert')}<div><b>เชื่อมต่อฐานข้อมูลไม่ได้</b><br>${esc(S.infoErr.message)}</div></div><button class="btn primary" onclick="refreshInfo().then(()=>refreshPage())">${ic('refresh')} ลองใหม่</button> ${EMBEDDED_VIEW_ONLY ? '' : `<a class="btn" href="#/setup">${ic('database')} ตั้งค่าฐานข้อมูล</a>`}</div>`;
-  return `<div class="card center" style="padding:40px 20px">${ic('database', 'big')}<h2>ฐานข้อมูลยังไม่ได้ติดตั้ง</h2><p class="muted">เชื่อมต่อแล้ว แต่ยังไม่ได้สร้างชีตฐานข้อมูล</p>${EMBEDDED_VIEW_ONLY ? '' : `<a class="btn pink" href="#/setup">${ic('database')} ไปติดตั้งฐานข้อมูล</a>`}</div>`;
+  if (!API.url) return `<div class="card center" style="padding:40px 20px">${ic('database', 'big')}<h2>ยังไม่ได้เชื่อมต่อฐานข้อมูล</h2><p class="muted">ตั้งค่าครั้งแรกครั้งเดียว ระบบจะบันทึกข้อมูลลง Google Sheet ของคุณอัตโนมัติ</p>${VIEW_ONLY ? '' : `<a class="btn primary" href="#/setup">${ic('database')} ไปที่ตั้งค่าฐานข้อมูล</a>`}</div>`;
+  if (S.infoErr) return `<div class="card"><div class="alert err">${ic('alert')}<div><b>เชื่อมต่อฐานข้อมูลไม่ได้</b><br>${esc(S.infoErr.message)}</div></div><button class="btn primary" onclick="refreshInfo().then(()=>refreshPage())">${ic('refresh')} ลองใหม่</button> ${VIEW_ONLY ? '' : `<a class="btn" href="#/setup">${ic('database')} ตั้งค่าฐานข้อมูล</a>`}</div>`;
+  return `<div class="card center" style="padding:40px 20px">${ic('database', 'big')}<h2>ฐานข้อมูลยังไม่ได้ติดตั้ง</h2><p class="muted">เชื่อมต่อแล้ว แต่ยังไม่ได้สร้างชีตฐานข้อมูล</p>${VIEW_ONLY ? '' : `<a class="btn pink" href="#/setup">${ic('database')} ไปติดตั้งฐานข้อมูล</a>`}</div>`;
 }
 
 /* ---------- รหัสเข้าส่วนจัดการระบบ ---------- */
@@ -2493,9 +2563,9 @@ function renderUnlock(el, ctx) {
     e.preventDefault();
     withBtn($('#unlockBtn'), async () => {
       try {
-        const name = $('#actorIn').value.trim(); if (name) localStorage.setItem(LS_ACTOR, name);
+        const name = $('#actorIn').value.trim(); if (name) LS.setItem(LS_ACTOR, name);
         const r = await API.call('unlock', { password: $('#pwIn').value, actor: name, remember: $('#rememberIn').checked }, { noRedirect: true });
-        API.token = r.token; S.dirtyAt = Date.now(); localStorage.setItem(LS_REM, $('#rememberIn').checked ? '1' : ''); buildShell(); toast('เข้าสู่ส่วนจัดการระบบแล้ว'); refreshPage();
+        API.token = r.token; S.dirtyAt = Date.now(); LS.setItem(LS_REM, $('#rememberIn').checked ? '1' : ''); buildShell(); toast('เข้าสู่ส่วนจัดการระบบแล้ว'); refreshPage();
       } catch (err) { errBox(err.message, f); $('#pwIn').select(); }
     });
   };
@@ -2812,16 +2882,16 @@ PAGES.mystatus = {
   title: 'ค้นหาสถานะการชำระของฉัน', sec: 'view',
   async render(el, ctx) {
     const ov = await overviewData(!ctx.silent && !S.ov);
-    let me = (!ctx.silent && ctx.params.member) || localStorage.getItem(LS_ME) || '';
+    let me = (!ctx.silent && ctx.params.member) || LS.getItem(LS_ME) || '';
     if (me && !ov.members.some(m => m.member_id === me)) me = '';
     const pick = `<div class="card"><div class="field" style="margin:0"><label for="meSel">เลือกชื่อของคุณ</label>
       <select class="input" id="meSel">${opt('', '— เลือกชื่อ —', me)}${ov.members.map(m => opt(m.member_id, m.name, me)).join('')}</select>
       <div class="hint">ระบบจะจำชื่อที่เลือกไว้ในเครื่องนี้ ครั้งต่อไปเปิดหน้านี้จะแสดงสถานะของคุณทันที</div></div></div>`;
-    const bind = () => { $('#meSel').onchange = e => { localStorage.setItem(LS_ME, e.target.value); history.replaceState(null, '', '#/mystatus'); S.params = {}; refreshPage(); }; };
+    const bind = () => { $('#meSel').onchange = e => { LS.setItem(LS_ME, e.target.value); history.replaceState(null, '', '#/mystatus'); S.params = {}; refreshPage(); }; };
     if (!me) { if (!ctx.alive()) return; el.innerHTML = pick + `<div class="card mt">${emptyHTML('เลือกชื่อของคุณเพื่อดูสถานะการชำระ', 'search')}</div>`; bind(); return; }
     const d = await API.call('memberStatus', { member_id: me });
     if (!ctx.alive()) return;
-    localStorage.setItem(LS_ME, me);
+    LS.setItem(LS_ME, me);
     const s = d.summary, td = d.today, soon = addDaysStr(td, 3);
     const stText = { paid: 'ชำระครบแล้ว', overdue: 'มีรายการเกินกำหนด', unpaid: 'มียอดค้างชำระ', none: 'ยังไม่มีรอบชำระ' }[s.status];
     const stColor = { paid: 'green', overdue: 'orange', unpaid: 'red', none: '' }[s.status];
@@ -3367,7 +3437,7 @@ async function recordPaymentModal(pre = {}) {
     async submit(v, mm) {
       if (!v.member_id || !v.round_no) throw new Error('กรุณาเลือกสมาชิกและรอบที่ชำระ');
       if (!v.recorded_by) throw new Error('กรุณาระบุผู้บันทึก');
-      localStorage.setItem(LS_ACTOR, v.recorded_by);
+      LS.setItem(LS_ACTOR, v.recorded_by);
       const slipEl = $('.slip', mm.el);
       await API.call('recordPayment', { share_id: v.share_id, member_id: v.member_id, round_no: +v.round_no, amount: +v.amount, paid_at: v.paid_at.replace('T', ' '), channel: v.channel, note: v.note, recorded_by: v.recorded_by, slip: slipEl._slip ? { mime: slipEl._slip.mime, data: slipEl._slip.data } : null, request_id: reqId }, { timeout: 120000 });
       mm.close(); toast('บันทึกการชำระเงินเรียบร้อย'); buildShell(); refreshPage(true);
@@ -3596,7 +3666,7 @@ PAGES.settings = {
     el.onclick = async e => {
       const b = e.target.closest('[data-act]'); if (!b) return;
       if (b.dataset.act === 'lockNow') return $('#lockBtn').click();
-      if (b.dataset.act === 'actor') { const v = $('#actorSet').value.trim(); if (v) { localStorage.setItem(LS_ACTOR, v); buildShell(); toast('บันทึกชื่อผู้บันทึกแล้ว'); } }
+      if (b.dataset.act === 'actor') { const v = $('#actorSet').value.trim(); if (v) { LS.setItem(LS_ACTOR, v); buildShell(); toast('บันทึกชื่อผู้บันทึกแล้ว'); } }
       if (b.dataset.act === 'backup') withBtn(b, async () => { try { const r = await API.call('backup', {}, { timeout: 180000 }); $('#bkInfo').innerHTML = `สำรองล่าสุด ${fmtDT(r.at)} · <a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.name)}</a>`; toast('สำรองข้อมูลเรียบร้อย'); } catch (err) { toast(err.message, 'err'); } });
       if (b.dataset.act === 'expx' || b.dataset.act === 'expj') withBtn(b, async () => {
         try {
@@ -3666,7 +3736,7 @@ PAGES.setup = {
           <div class="field"><label for="apiUrlInput">URL ของ Google Apps Script Web App</label>
             <div class="row" style="flex-wrap:nowrap"><input class="input" id="apiUrlInput" style="flex:1;min-width:0" value="${esc(API.url)}" placeholder="https://script.google.com/macros/s/…/exec" spellcheck="false" autocomplete="off">
             <button class="btn primary" id="testConnBtn">${ic('wifi')} ${API.url ? 'ทดสอบ / บันทึก' : 'เชื่อมต่อ'}</button></div>
-            <div class="hint">ทำครั้งแรกครั้งเดียว เบราว์เซอร์จะจำ URL ไว้ (ข้อมูลทั้งหมดอยู่ใน Google Sheet)</div></div>
+            <div class="hint">${IN_GAS ? 'เปิดจากลิงก์ Apps Script — เชื่อมกับ Google Sheet ของสคริปต์นี้อัตโนมัติ ไม่ต้องตั้งค่า' : 'ทำครั้งแรกครั้งเดียว เบราว์เซอร์จะจำ URL ไว้ (ข้อมูลทั้งหมดอยู่ใน Google Sheet) · ใช้หลายเครื่อง: ดูเมนู “ลิงก์ใช้งานหลายเครื่อง”'}</div></div>
           <div id="setupResult"></div>
           <div id="installBox" class="hidden mt">
             <div class="alert warn small">${ic('alert')}<div>เชื่อมต่อได้แล้ว แต่ยังไม่ได้ติดตั้งฐานข้อมูล กรอกข้อมูลด้านล่างแล้วกดติดตั้ง ระบบจะสร้างชีตทั้งหมดและโฟลเดอร์เก็บหลักฐานให้</div></div>
@@ -3682,7 +3752,8 @@ PAGES.setup = {
           <div class="ready-opt"><div><b>${ic('settings')} ไฟล์ครบทุกส่วน (สำหรับท้าวแชร์)</b><div class="small muted">มีทั้งส่วนดูสถานะและส่วนจัดการ เก็บไว้ใช้เองบนคอมพิวเตอร์/มือถือของท้าวแชร์</div></div><button class="btn" data-act="dlfull">${ic('download')} ดาวน์โหลด</button></div></div>` : ''}
       </div></div>`;
     bindGuide(el);
-    const urlVal = () => normalizeUrl($('#apiUrlInput').value);
+    if (IN_GAS) { $('#apiUrlInput').readOnly = true; }
+    const urlVal = () => IN_GAS ? API.url : normalizeUrl($('#apiUrlInput').value);
     const test = async () => {
       const url = urlVal(); $('#apiUrlInput').value = url;
       $('#installBox').classList.add('hidden'); $('#installResult').innerHTML = '';
@@ -3702,7 +3773,7 @@ PAGES.setup = {
       box.innerHTML = `<div class="alert info">${ic('clock')}<div>กำลังสร้างชีตฐานข้อมูล… อาจใช้เวลา 10-30 วินาที</div></div>`;
       try {
         const r = await API.call('setup', { sample: $('#sampleChk').checked, manager_name: name }, { timeout: 180000 });
-        if (name) localStorage.setItem(LS_ACTOR, name);
+        if (name) LS.setItem(LS_ACTOR, name);
         await refreshInfo(); pulse(true);
         toast('ติดตั้งฐานข้อมูลสำเร็จ');
         refreshPage();
@@ -3724,6 +3795,84 @@ PAGES.setup = {
   }
 };
 
+/* ===================== ลิงก์ใช้งานหลายเครื่อง (ฐานข้อมูลเดียวกัน) ===================== */
+/** ลิงก์หลักของระบบ: ลิงก์เว็บแอป Apps Script (ถ้าเพิ่มไฟล์ index แล้ว) หรือหน้าเว็บที่เปิดอยู่ + พารามิเตอร์เชื่อมฐานข้อมูล */
+function appLinks() {
+  const info = S.info || {};
+  if (IN_GAS || (info.has_html && (info.app_url || /\/exec$/.test(API.url)))) {
+    const base = (IN_GAS && GAS.url) || (/\/exec$/.test(API.url) ? API.url : info.app_url);
+    return { kind: 'gas', base, make: q => base + (q ? '?' + q : '') };
+  }
+  if (/^https?:$/.test(location.protocol) && API.url) {
+    const base = location.origin + location.pathname, db = EMBEDDED_API_URL === API.url ? '' : 'db=' + encodeURIComponent(API.url);
+    return { kind: 'web', base, make: q => base + ((db || q) ? '?' + [db, q].filter(Boolean).join('&') : '') };
+  }
+  return { kind: 'none' };
+}
+let qrLib;
+function loadQR() {
+  if (window.QRCode) return Promise.resolve();
+  return qrLib || (qrLib = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js'; sc.onload = res; sc.onerror = () => { qrLib = null; rej(new Error('โหลดตัวสร้าง QR ไม่ได้ (ต้องเชื่อมต่ออินเทอร์เน็ต)')); }; document.head.appendChild(sc); }));
+}
+async function qrModal(title, url) {
+  const m = modal({ title: `${ic('link')} ${esc(title)}`, body: `<div class="center"><div id="qrBox" style="display:inline-block;padding:14px;background:#fff;border-radius:16px;border:1px solid #e4e7ec">${loadingHTML('กำลังสร้าง QR…')}</div><p class="small muted allow-copy" style="word-break:break-all">${esc(url)}</p><p class="small">ให้สมาชิกสแกนด้วยกล้องมือถือ หรือแอป LINE (สแกน QR) เพื่อเปิดลิงก์</p></div>`, footer: `<button class="btn" data-close>ปิด</button><button class="btn primary" id="qrDl" disabled>${ic('download')} บันทึกรูป QR</button>` });
+  try {
+    await loadQR();
+    const box = $('#qrBox', m.el); box.innerHTML = '';
+    new QRCode(box, { text: url, width: 240, height: 240, correctLevel: QRCode.CorrectLevel.M });
+    const dl = $('#qrDl', m.el); dl.disabled = false;
+    dl.onclick = () => { const c = $('canvas', box); if (!c) return; c.toBlob(b => download('QR-' + title.replace(/[^\p{L}\p{N}\- ]/gu, '') + '.png', b)); };
+  } catch (e) { $('#qrBox', m.el).innerHTML = `<div class="alert warn small">${esc(e.message)}</div>`; }
+}
+const linkRow = (key, title, desc, url) => `<div class="ready-opt"><div style="min-width:0;flex:1"><b>${title}</b><div class="small muted">${desc}</div>
+  <input class="input allow-copy mt-s" readonly value="${esc(url)}" style="font-size:14px" data-linkval="${key}"></div>
+  <div class="row" style="flex-wrap:nowrap;gap:6px"><button class="btn sm primary" data-lk="copy" data-k="${key}">${ic('copy')} คัดลอก</button><button class="btn sm" data-lk="qr" data-k="${key}" data-t="${esc(title.replace(/<[^>]*>/g, ''))}">${ic('grid')} QR</button><a class="btn sm" data-lk="open" data-k="${key}" href="${esc(url)}" target="_blank" rel="noopener">${ic('eye')} เปิด</a></div></div>`;
+PAGES.links = {
+  title: 'ลิงก์ใช้งานหลายเครื่อง', sec: 'manage',
+  async render(el, ctx) {
+    const [lk] = await Promise.all([lookups(!ctx.silent).catch(() => ({ shares: [] })),
+      ctx.silent ? null : API.net('info', { fresh: Date.now() }, { silent: true }).then(i => { if (S.info && i) { S.info.has_html = i.has_html; S.info.app_url = i.app_url; } }).catch(() => { })]);
+    if (!ctx.alive()) return;
+    const L = appLinks(), shares = (lk.shares || []).filter(x => x.status !== 'closed'), f = filt('links', { share: shares[0] ? shares[0].share_id : '' });
+    const info = S.info || {};
+    const gasSteps = `<ol class="steps" style="margin-top:6px">
+        <li><b>ดาวน์โหลดไฟล์ระบบสำหรับ Apps Script</b><span><button class="btn sm primary" data-lk="gasdl">${ic('download')} ดาวน์โหลด index.html</button> <button class="btn sm" data-lk="gascopy">${ic('copy')} คัดลอกเนื้อหาไฟล์</button></span></li>
+        <li><b>เพิ่มไฟล์ HTML ใน Apps Script</b><span>เปิด Google Sheet ฐานข้อมูล → <kbd>ส่วนขยาย</kbd> → <kbd>Apps Script</kbd> → กด <kbd>+</kbd> ข้างคำว่า “ไฟล์” → <kbd>HTML</kbd> ตั้งชื่อว่า <b>index</b> (ไม่ต้องพิมพ์ .html) → ลบของเดิมแล้ววางเนื้อหาไฟล์ทั้งหมด → <kbd>บันทึก</kbd></span></li>
+        <li><b>Deploy เวอร์ชันใหม่</b><span><kbd>การทำให้ใช้งานได้</kbd> → <kbd>จัดการการทำให้ใช้งานได้</kbd> → ✏️ แก้ไข → เวอร์ชัน: <b>เวอร์ชันใหม่</b> → <kbd>ทำให้ใช้งานได้</kbd> (ลิงก์เดิมไม่เปลี่ยน)</span></li>
+        <li><b>กลับมาที่หน้านี้</b><span>กดปุ่มรีเฟรช ระบบจะแสดงลิงก์และ QR สำหรับทุกเครื่อง</span></li></ol>`;
+    const sharePick = shares.length ? `<select class="input" data-f="share" style="max-width:320px">${shares.map(x => opt(x.share_id, x.name, f.share)).join('')}</select>` : '';
+    el.innerHTML = `
+      <div class="card"><div class="card-head"><h2 style="margin:0">${ic('database')} ฐานข้อมูลเดียว ใช้ได้ทุกเครื่อง</h2>${L.kind === 'gas' ? '<span class="chip paid">ลิงก์เดียวพร้อมใช้</span>' : ''}</div>
+        <p class="small" style="margin-top:0">ทุกเครื่องที่เปิดจากลิงก์ด้านล่างจะอ่าน/บันทึก <b>Google Sheet เดียวกัน</b> ไม่ต้องตั้งค่าในแต่ละเครื่อง ข้อมูลอัปเดตให้ทุกเครื่องอัตโนมัติภายใน ~15 วินาที</p>
+        ${L.kind === 'gas' ? `<div class="alert ok small">${ic('checkc')}<div>ลิงก์เว็บแอป Apps Script เปิดหน้าระบบได้แล้ว — ส่งลิงก์หรือ QR ให้สมาชิกได้เลย ไม่ต้องอัปไฟล์ที่ไหน และเมื่ออัปเดตระบบ ทุกคนได้เวอร์ชันใหม่พร้อมกัน</div></div>`
+          : L.kind === 'web' ? `<div class="alert info small">${ic('help')}<div>ตอนนี้ใช้ลิงก์ของหน้าเว็บที่เปิดอยู่ (${esc(location.host)}) พร้อมฝังการเชื่อมฐานข้อมูลไว้ในลิงก์ เปิดครั้งแรกแล้วเครื่องนั้นจะจำไว้ · แนะนำให้ทำ “ลิงก์ Apps Script” ด้านล่าง จะง่ายที่สุด</div></div>`
+          : `<div class="alert warn small">${ic('alert')}<div>ไฟล์ที่เปิดอยู่เป็นไฟล์ในเครื่อง (ส่งเป็นลิงก์ไม่ได้) — ทำ “ลิงก์ Apps Script” ด้านล่างครั้งเดียว แล้วทุกเครื่องเปิดจากลิงก์เดียวกันได้ทันที</div></div>`}
+      </div>
+      ${L.kind !== 'none' ? `<div class="card mt"><h2>${ic('users')} ส่วนที่ 1 · สำหรับสมาชิก (ดูสถานะอย่างเดียว)</h2>
+        ${linkRow('view', `${ic('home')} หน้าดูสถานะ (แดชบอร์ดสรุปวง)`, 'เปิดได้ทุกเครื่อง ไม่ต้องใช้รหัส ไม่มีเมนูจัดการ', L.make('view=1'))}
+        ${linkRow('me', `${ic('search')} ค้นหาสถานะของฉัน`, 'สมาชิกพิมพ์ชื่อตัวเองเพื่อดูยอดที่ต้องจ่าย เครื่องจะจำชื่อไว้ครั้งต่อไป', L.make('view=1&page=mystatus'))}
+        ${shares.length ? `<div class="mt">${sharePick}</div>${linkRow('share', `${ic('layers')} เปิดวงนี้โดยตรง`, 'ส่งในกลุ่ม LINE ของวง สมาชิกกดแล้วเห็นสถานะ/รายการมือของวงนั้นทันที', L.make('view=1&share=' + encodeURIComponent(f.share)))}` : ''}
+      </div>
+      <div class="card mt"><h2>${ic('settings')} ส่วนที่ 2 · ท้าวแชร์ / ผู้ช่วย</h2>
+        ${linkRow('full', `${ic('settings')} ระบบครบทุกส่วน`, 'เปิดได้หลายเครื่อง (มือถือ/คอมพิวเตอร์) ส่วนจัดการต้องใส่รหัสทุกเครื่อง · บันทึกพร้อมกันหลายเครื่องได้ ระบบกันข้อมูลชนกันให้', L.make(''))}
+      </div>` : ''}
+      ${L.kind !== 'gas' ? `<div class="card mt"><h2>${ic('link')} ทำลิงก์ Apps Script (แนะนำ · ทำครั้งเดียว)</h2>
+        <p class="small" style="margin-top:0">ให้ลิงก์เว็บแอป <span class="allow-copy" style="word-break:break-all">${esc(IN_GAS ? '' : (/\/exec$/.test(API.url) ? API.url : info.app_url || 'https://script.google.com/macros/s/…/exec'))}</span> เปิดหน้าระบบได้ทันทีบนทุกเครื่อง</p>${gasSteps}</div>` : `<div class="card mt"><h2>${ic('refresh')} เมื่ออัปเดตระบบเวอร์ชันใหม่</h2><p class="small" style="margin:0">วาง Code.gs ใหม่ และแทนเนื้อหาไฟล์ <b>index</b> ด้วยไฟล์ใหม่ แล้ว Deploy เวอร์ชันใหม่ ทุกคนจะได้ระบบใหม่จากลิงก์เดิม</p><div class="row mt-s"><button class="btn sm" data-lk="gasdl">${ic('download')} ดาวน์โหลด index.html (เวอร์ชันนี้)</button></div></div>`}
+      <div class="card mt"><h2>${ic('help')} เคล็ดลับสำหรับมือถือ</h2><ul class="small" style="margin:0;padding-left:20px;line-height:1.9">
+        <li>ปักหมุดลิงก์ไว้ในกลุ่ม LINE หรือประกาศของกลุ่ม สมาชิกกดได้ตลอด</li>
+        <li>เพิ่มไปที่หน้าจอหลัก: iPhone (Safari) กด <kbd>แชร์</kbd> → <kbd>เพิ่มไปยังหน้าจอโฮม</kbd> · Android (Chrome) กด <kbd>⋮</kbd> → <kbd>เพิ่มลงในหน้าจอหลัก</kbd></li>
+        <li>เปิดจาก LINE แล้วหน้าไม่ขึ้น ให้กด <kbd>⋮</kbd> → <kbd>เปิดในเบราว์เซอร์</kbd></li></ul></div>`;
+    el.onchange = e => { if (e.target.dataset.f === 'share') { f.share = e.target.value; renderPage(true); } };
+    el.onclick = e => {
+      const b = e.target.closest('[data-lk]'); if (!b) return;
+      const val = k => { const i = $(`[data-linkval="${k}"]`, el); return i ? i.value : ''; };
+      if (b.dataset.lk === 'copy') copyText(val(b.dataset.k)).then(() => toast('คัดลอกลิงก์แล้ว')).catch(() => toast('คัดลอกไม่สำเร็จ', 'err'));
+      if (b.dataset.lk === 'qr') qrModal(b.dataset.t, val(b.dataset.k));
+      if (b.dataset.lk === 'gasdl') { download('index.html', gasIndexHTML(), 'text/html;charset=utf-8'); toast('ดาวน์โหลด index.html แล้ว นำไปวางในไฟล์ HTML ชื่อ index ใน Apps Script'); }
+      if (b.dataset.lk === 'gascopy') copyText(gasIndexHTML()).then(() => toast('คัดลอกเนื้อหาไฟล์แล้ว นำไปวางในไฟล์ index ของ Apps Script')).catch(() => toast('คัดลอกไม่สำเร็จ กรุณาใช้ปุ่มดาวน์โหลด', 'err'));
+    };
+  }
+};
 PAGES.help = { title: 'คู่มือการใช้งาน', sec: 'help', render(el) { el.onclick = null; el.innerHTML = `<div class="card help">${HELP_HTML}</div>`; } };
 
 const HELP_HTML = `
@@ -3744,6 +3893,7 @@ const HELP_HTML = `
 <h3>4. ท้าวแชร์ (ส่วนที่ 2)</h3>
 <ul><li><b>วงแชร์</b> สร้าง/แก้ไข/ระงับ/ปิดวง กำหนดจำนวนสมาชิก จำนวนมือ เงินต่อมือ วันชำระ เดือนเริ่ม จำนวนรอบ ช่องทางชำระ เงื่อนไข · เปิดรายละเอียดวงเพื่อเพิ่มสมาชิกและจำนวนมือ (ถือหลายมือได้)</li>
 <li><b>สมาชิก</b> เพิ่ม แก้ไข ระงับ ลบ นำเข้าทีละหลายคน (แม่แบบ Excel/CSV หรือวางรายชื่อ) ดูยอดค้างและประวัติรายบุคคล</li>
+<li><b>ใช้หลายเครื่อง</b> เมนู “ลิงก์ใช้งานหลายเครื่อง” มีลิงก์และ QR สำหรับสมาชิก (ดูอย่างเดียว) ลิงก์เปิดวงโดยตรง และลิงก์ท้าวแชร์ ทุกเครื่องใช้ Google Sheet เดียวกัน · แนะนำเพิ่มไฟล์ index ใน Apps Script แล้วใช้ลิงก์เว็บแอป …/exec เป็นลิงก์เดียวของระบบ</li>
 <li><b>แชร์ดอก</b> เมนูวงแชร์ → “สร้างวงจากโพสต์ LINE” วางโพสต์ของวง ระบบแยกมือ ดอก และผู้ที่จ่ายแล้ว (✅) ให้ ตรวจยอดเทียบโพสต์ก่อนบันทึก · ทุกงวดกด “บันทึกผู้รับเงิน (เปีย)” แล้ว “คัดลอกข้อความโพสต์ LINE” ไปโพสต์ได้ทันที</li>
 <li><b>บันทึกการชำระ</b> ระบุวันเวลาชำระจริง ช่องทาง ผู้บันทึก แนบสลิปได้ · แก้ไข/ยกเลิกต้องระบุเหตุผล และวันเวลาชำระเดิมจะไม่ถูกเปลี่ยน</li>
 <li><b>ติดตาม/ทวงถาม</b> สร้างข้อความรายบุคคลหรือรวม คัดลอกไปส่ง LINE ระบบบันทึกวันที่แจ้งเตือนล่าสุด</li>
@@ -3763,8 +3913,24 @@ const HELP_HTML = `
 <li><b>ชีตหาย/หัวคอลัมน์เสีย</b> — เมนูตั้งค่าฐานข้อมูล → ซ่อมแซมฐานข้อมูล</li></ul>`;
 
 /* ---------- start ---------- */
+/** ลิงก์ที่ฝังการเชื่อมฐานข้อมูล (?db=…) และหน้าที่ต้องการเปิด (?page= / ?share=) */
+function applyLinkParams() {
+  if (!IN_GAS) {
+    const db = QS.get('db');
+    if (db) {
+      const u = normalizeUrl(db);
+      if ((/^https:\/\/script\.google(usercontent)?\.com\/[^\s'"<>]+$/.test(u) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/[^\s'"<>]*$/.test(u)) && u !== API.url) { API.url = u; try { LS.removeItem(LS_INFO); } catch (e) { } }
+    }
+  }
+  const pg = (GAS && GAS.page) || QS.get('page') || '', sh = (GAS && GAS.share) || QS.get('share') || '';
+  if ((pg || sh) && (!location.hash || location.hash === '#')) {
+    const page = PAGES[pg] && PAGES[pg].sec === 'view' ? pg : 'status';
+    location.replace('#/' + page + (sh && /^[A-Za-z0-9\-]{1,40}$/.test(sh) ? '?share=' + sh : ''));
+  }
+}
 async function boot() {
-  try { const ci = JSON.parse(localStorage.getItem(LS_INFO) || 'null'); if (ci && ci.url === API.url) S.info = ci.info; } catch (e) { }
+  applyLinkParams();
+  try { const ci = JSON.parse(LS.getItem(LS_INFO) || 'null'); if (ci && ci.url === API.url) S.info = ci.info; } catch (e) { }
   buildShell();
   if (!API.url) return navigate();
   if (S.info && S.info.initialized) {            // มีข้อมูลเดิมในเครื่อง → แสดงทันที แล้วค่อยอัปเดตเบื้องหลัง
@@ -3780,7 +3946,7 @@ async function boot() {
   startTimers();
   navigate();
 }
-function saveInfo() { try { if (S.info) localStorage.setItem(LS_INFO, JSON.stringify({ url: API.url, info: S.info })); } catch (e) { } }
+function saveInfo() { try { if (S.info) LS.setItem(LS_INFO, JSON.stringify({ url: API.url, info: S.info })); } catch (e) { } }
 boot();
 </script>
 </body>
