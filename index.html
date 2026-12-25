@@ -209,6 +209,22 @@ pre.code{background:#0f1834;color:#d7e0ff;padding:14px;border-radius:14px;overfl
 .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:14.5px;color:var(--muted);margin-top:8px}.legend i{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:6px;vertical-align:-1px}
 .login-wrap{max-width:480px;margin:30px auto}.login-wrap .card{padding:30px}
 .steps{counter-reset:s;list-style:none;padding:0;margin:0}
+/* แชร์ดอก / โพสต์ */
+.post-sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.post-sum div{background:var(--lb);border-radius:14px;padding:10px 14px}.post-sum span{display:block;font-size:14px;color:#475467}.post-sum b{font-size:22px;color:var(--navy)}
+.post-sum div.pay{background:var(--pink)}.post-sum div.pay b{color:var(--pink-3)}
+.hands{list-style:none;margin:0;padding:0;columns:2 340px;column-gap:24px}
+.hands li{break-inside:avoid;display:flex;align-items:center;gap:8px;padding:7px 4px;border-bottom:1px dashed #e4e7ec;font-size:16.5px}
+.hands li .no{min-width:32px;color:#667085;font-weight:600;text-align:right}
+.hands li .nm{font-weight:600;flex:1 0 auto;white-space:nowrap}
+.hands li{flex-wrap:wrap;row-gap:2px}
+@media (max-width:480px){.hands li{font-size:15.5px;gap:6px}.hands li .bid{font-size:13.5px}}
+.hands li .bid{color:var(--red);font-size:14.5px;white-space:nowrap}
+.hands li .tot{font-weight:700;color:var(--navy);white-space:nowrap}
+.hands li .ok{color:var(--green);font-weight:700}
+.hands li.host .nm{color:var(--pink-3)}
+.chk{display:flex;gap:8px;align-items:flex-start;padding:5px 0;font-size:15.5px}.chk b.y{color:var(--green)}.chk b.n{color:var(--red)}
+pre.post{white-space:pre-wrap;background:#f8fafc;border:1px solid #e4e7ec;border-radius:12px;padding:12px 14px;font-family:inherit;font-size:15px;max-height:50vh;overflow:auto;user-select:text;-webkit-user-select:text}
 /* นำเข้าสมาชิก */
 .imp-steps{display:flex;gap:8px;margin:0 0 18px;flex-wrap:wrap}
 .imp-steps span{flex:1;min-width:120px;display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:12px;background:var(--gray-bg);color:#667085;font-weight:600;font-size:15px}
@@ -345,12 +361,13 @@ kbd{background:var(--gray-bg);border:1px solid var(--line);border-bottom-width:2
  * =====================================================================
  */
 
-var APP_VERSION = '2.4.0';
+var APP_VERSION = '2.5.0';
 var TZ = 'Asia/Bangkok';
 var MAX_SLIP_BYTES = 4 * 1024 * 1024;
 var PW_ROUNDS = 500;
 var TOKEN_HOURS = 12, REMEMBER_DAYS = 30;
 var CACHE_TTL = 600; // วินาที (แคชผลการอ่าน ล้างอัตโนมัติเมื่อมีการบันทึกข้อมูล)
+var OPEN_LEAD_DAYS = 10; // งวดที่ครบกำหนดภายใน 10 วันข้างหน้าถือเป็น "งวดปัจจุบัน" (เช่น วงที่จ่ายทุกวันที่ 1 จะเริ่มเก็บงวดใหม่ตั้งแต่ปลายเดือนก่อน)
 var SHEET_CACHE_TTL = 3600; // วินาที (แคชข้อมูลรายชีต ล้างอัตโนมัติเมื่อชีตนั้นถูกแก้ไข ทั้งจากระบบและการแก้ในชีตโดยตรง)
 // รหัสส่วนจัดการเริ่มต้น 2 รหัส (ดูรหัสได้ในคู่มือ) — เก็บเฉพาะค่า Hash ไม่มีรหัสจริงในโค้ด เปลี่ยนได้ในเมนูตั้งค่าระบบ
 var DEFAULT_PASSWORDS = [
@@ -370,10 +387,13 @@ var SCHEMA = {
   Config: ['key', 'value', 'updated_at'],
   Members: ['member_id', 'name', 'phone', 'line_id', 'note', 'status', 'created_at', 'updated_at'],
   Shares: ['share_id', 'name', 'member_limit', 'total_hands', 'amount_per_hand', 'due_day', 'start_period',
-    'total_rounds', 'payment_channel', 'conditions', 'status', 'status_changed_at', 'created_at', 'updated_at'],
-  Memberships: ['membership_id', 'share_id', 'member_id', 'hands', 'status', 'joined_at', 'updated_at'],
+    'total_rounds', 'payment_channel', 'conditions', 'status', 'status_changed_at', 'created_at', 'updated_at',
+    'share_type', 'late_fee', 'late_time', 'track_from', 'host_note'],
+  Memberships: ['membership_id', 'share_id', 'member_id', 'hands', 'status', 'joined_at', 'updated_at', 'hand_nos'],
   Payments: ['tx_id', 'share_id', 'member_id', 'round_no', 'period', 'amount', 'status', 'channel', 'slip_file_id', 'note',
     'paid_at', 'recorded_at', 'recorded_by', 'request_id', 'edit_count', 'updated_at'],
+  // แชร์ดอก: มือที่รับเงินแล้ว (เปีย) พร้อมดอกที่ต้องจ่ายเพิ่มทุกงวดหลังจากนั้น
+  Bids: ['bid_id', 'share_id', 'member_id', 'hand_no', 'round_no', 'period', 'interest', 'payout', 'note', 'status', 'created_at', 'created_by', 'updated_at'],
   Reminders: ['reminder_id', 'share_id', 'member_id', 'period', 'amount', 'message', 'created_at', 'created_by'],
   AuditLog: ['log_id', 'timestamp', 'actor', 'action', 'entity', 'entity_id', 'reason', 'before', 'after']
 };
@@ -406,6 +426,9 @@ var ACTIONS = {
   setMemberStatus: { fn: apiSetMemberStatus, write: true },
   deleteMember: { fn: apiDeleteMember, write: true },
   importMembers: { fn: apiImportMembers, write: true },
+  importSharePost: { fn: apiImportSharePost, write: true },
+  recordBid: { fn: apiRecordBid, write: true },
+  voidBid: { fn: apiVoidBid, write: true },
   previewImport: { fn: apiPreviewImport },
   saveMembership: { fn: apiSaveMembership, write: true },
   removeMembership: { fn: apiRemoveMembership, write: true },
@@ -448,6 +471,7 @@ function handle_(req) {
   try {
     var spec = ACTIONS[req && req.action];
     if (!spec) fail('ไม่พบคำสั่ง: ' + (req && req.action), 404);
+    try { migrate_(); } catch (em) { }
     var actor = str_(req.actor, 60) || props_().getProperty('MANAGER_NAME') || 'ท้าวแชร์';
     if (!spec.pub) {
       requireInit_();
@@ -742,6 +766,18 @@ function apiSetPasswords(d, actor, req) {
   markChange_();
   return { changed: changed, token: issueToken_(req._slot || 1, true) };
 }
+/** อัปเกรดโครงสร้างชีตอัตโนมัติเมื่อใช้โค้ดเวอร์ชันใหม่กับ Google Sheet เดิม (เพิ่มคอลัมน์/ชีตที่ขาด) */
+var _schemaSig = '';
+function schemaSig_() { return _schemaSig || (_schemaSig = md5hex_(JSON.stringify(SCHEMA)).substr(0, 12)); }
+function migrate_() {
+  var p = props_();
+  if (p.getProperty('INITIALIZED') !== 'yes' || p.getProperty('SCHEMA_SIG') === schemaSig_()) return;
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return;
+  try {
+    if (p.getProperty('SCHEMA_SIG') !== schemaSig_()) { ensureSheets_(getSS_(false)); bumpAllSheets_(); commitSheets_(); _rows = {}; p.setProperty('SCHEMA_SIG', schemaSig_()); }
+  } finally { lock.releaseLock(); }
+}
 function requireInit_() {
   if (props_().getProperty('INITIALIZED') === 'yes') return;
   if (!initialized_()) fail('ฐานข้อมูลยังไม่ได้ติดตั้ง กรุณาไปที่เมนู "ตั้งค่าฐานข้อมูล" แล้วกด "ติดตั้งฐานข้อมูล"', 503);
@@ -761,50 +797,118 @@ function shareLastPeriod_(s, limit) {
   if (s.status !== 'active' && s.status_changed_at) { var sp = s.status_changed_at.substr(0, 7); if (sp < endP) endP = sp; }
   return endP;
 }
-function currentRound_(s) { return Math.max(0, Math.min(num_(s.total_rounds), periodDiff_(s.start_period, curPeriod_()) + 1)); }
+function isInterest_(s) { return s.share_type === 'interest'; }
+/** งวดที่กำลังเก็บเงิน: เดือนปัจจุบัน หรือเดือนถัดไปถ้าวันครบกำหนดจะถึงภายใน OPEN_LEAD_DAYS วัน */
+function openPeriod_(s) {
+  var cur = curPeriod_(), nx = periodAdd_(cur, 1);
+  return dueDate_(nx, s.due_day) <= addDays_(today_(), OPEN_LEAD_DAYS) ? nx : cur;
+}
+function currentRound_(s) { return Math.max(0, Math.min(num_(s.total_rounds), periodDiff_(s.start_period, openPeriod_(s)) + 1)); }
+function trackRound_(s) { return s.track_from && isPeriod_(s.track_from) ? Math.max(1, periodDiff_(s.start_period, s.track_from) + 1) : 1; }
+function lateTime_(s) { var m = /^(\d{1,2})[:.](\d{2})$/.exec(str_(s.late_time)); return m ? pad2_(Math.min(23, +m[1])) + ':' + m[2] : '23:59'; }
+function handList_(v) { return String(v == null ? '' : v).split(/[^\d]+/).filter(Boolean).map(Number).filter(function (n) { return n > 0; }); }
+/** มือที่รับแล้ว (Bids ที่ยังไม่ถูกยกเลิก) แยกตาม share|member */
+function bidIndex_(shareIdx) {
+  var o = {};
+  rows_('Bids').forEach(function (b) { if (b.status !== 'void' && (!shareIdx || shareIdx[b.share_id])) (o[b.share_id + '|' + b.member_id] = o[b.share_id + '|' + b.member_id] || []).push(b); });
+  return o;
+}
+/** ยอดของสมาชิก 1 คนใน 1 งวด: ต้น (มือ × เงินต่อมือ) + ดอกของมือที่รับไปแล้วก่อนงวดนี้ + ค่าปรับ (ถ้าส่งไม่ทันเวลา) */
+function roundCalc_(s, hands, bids, period, payList, nowS) {
+  var interest = 0;
+  if (isInterest_(s)) (bids || []).forEach(function (b) { if (b.period < period) interest += num_(b.interest); });
+  interest = money_(interest);
+  var base = money_(hands * num_(s.amount_per_hand) + interest), dd = dueDate_(period, s.due_day), fine = 0, fee = money_(num_(s.late_fee));
+  if (fee > 0) {
+    var deadline = dd + ' ' + lateTime_(s) + ':00';
+    if (nowS > deadline) {
+      var onTime = 0; (payList || []).forEach(function (x) { if (x.t <= deadline) onTime += x.a; });
+      if (onTime < base - 0.001) fine = fee;
+    }
+  }
+  return { base: base, interest: interest, fine: fine, due: money_(base + fine), due_date: dd };
+}
 
 /** ยอดที่ต้องชำระต่อสมาชิกต่อรอบ  opts: { memberId, period, includeNext, withReminders } */
 function computeDues_(shares, opts) {
   opts = opts || {};
-  var cur = curPeriod_(), td = today_(), limit = opts.includeNext ? periodAdd_(cur, 1) : cur;
-  var sIdx = indexBy_(shares, 'share_id'), mem = indexBy_(rows_('Members'), 'member_id');
+  var td = today_(), nowS = now_();
+  var sIdx = indexBy_(shares, 'share_id'), mem = indexBy_(rows_('Members'), 'member_id'), bids = bidIndex_(sIdx);
   var ms = rows_('Memberships').filter(function (m) { return sIdx[m.share_id] && m.status === 'active' && (!opts.memberId || m.member_id === opts.memberId); });
   var pay = {};
   rows_('Payments').forEach(function (p) {
     if (!sIdx[p.share_id] || p.status !== 'confirmed') return;
     var k = p.share_id + '|' + p.member_id + '|' + p.round_no;
-    var a = pay[k] || (pay[k] = { paid: 0, last: '', txs: [] });
-    a.paid += num_(p.amount); if (p.paid_at > a.last) a.last = p.paid_at; a.txs.push(p.tx_id);
+    var a = pay[k] || (pay[k] = { paid: 0, last: '', txs: [], list: [] });
+    a.paid += num_(p.amount); if (p.paid_at > a.last) a.last = p.paid_at; a.txs.push(p.tx_id); a.list.push({ a: num_(p.amount), t: p.paid_at });
   });
   var rem = {};
   if (opts.withReminders) rows_('Reminders').forEach(function (r) { var k = r.share_id + '|' + r.member_id + '|' + r.period; if (!rem[k] || r.created_at > rem[k]) rem[k] = r.created_at; });
-  var out = [];
+  var out = [], opens = {};
   ms.forEach(function (m) {
-    var s = sIdx[m.share_id], endP = shareLastPeriod_(s, limit);
+    var s = sIdx[m.share_id], open = opens[s.share_id] || (opens[s.share_id] = openPeriod_(s));
+    var endP = shareLastPeriod_(s, opts.includeNext ? periodAdd_(open, 1) : open);
     var maxRound = Math.min(num_(s.total_rounds), periodDiff_(s.start_period, endP) + 1);
-    var hands = num_(m.hands), due = money_(hands * num_(s.amount_per_hand)), mm = mem[m.member_id] || {};
-    for (var r = 1; r <= maxRound; r++) {
+    var hands = num_(m.hands), mm = mem[m.member_id] || {}, mb = bids[s.share_id + '|' + m.member_id] || [];
+    for (var r = trackRound_(s); r <= maxRound; r++) {
       var period = periodAdd_(s.start_period, r - 1);
       if (opts.period && period !== opts.period) continue;
-      var dd = dueDate_(period, s.due_day), a = pay[s.share_id + '|' + m.member_id + '|' + r] || { paid: 0, last: '', txs: [] };
+      var a = pay[s.share_id + '|' + m.member_id + '|' + r] || { paid: 0, last: '', txs: [], list: [] };
+      var c = roundCalc_(s, hands, mb, period, a.list, nowS), due = c.due, dd = c.due_date;
       var paid = money_(a.paid), outstanding = money_(Math.max(0, due - paid)), overdue = outstanding > 0 && td > dd;
       var status = paid >= due ? 'paid' : (paid > 0 ? 'partial' : (overdue ? 'overdue' : 'unpaid'));
       out.push({
         key: s.share_id + '|' + m.member_id + '|' + r, share_id: s.share_id, share_name: s.name, share_status: s.status,
         member_id: m.member_id, member_name: mm.name || '(ไม่พบชื่อ)', member_phone: mm.phone || '', member_line: mm.line_id || '',
-        round_no: r, period: period, due_date: dd, hands: hands, due: due, paid: paid, outstanding: outstanding,
-        status: status, is_overdue: overdue, upcoming: period > cur, last_paid_at: a.last, tx_ids: a.txs,
+        round_no: r, period: period, due_date: dd, hands: hands, due: due, base_due: c.base, interest: c.interest, fine: c.fine, paid: paid, outstanding: outstanding,
+        status: status, is_overdue: overdue, current: period === open, upcoming: period > open, last_paid_at: a.last, tx_ids: a.txs,
         last_reminder: rem[s.share_id + '|' + m.member_id + '|' + period] || ''
       });
     }
   });
   return out;
 }
+/** สรุปงวดปัจจุบันของวงแบบโพสต์ใน LINE: ต้นรวม ดอกรวม ยอดรับ และรายการมือ (❌ = รับแล้ว, ✅ = จ่ายงวดนี้แล้ว) */
+function sharePost_(s) {
+  var open = openPeriod_(s), next = periodAdd_(open, 1), mem = indexBy_(rows_('Members'), 'member_id');
+  var ms = rows_('Memberships').filter(function (m) { return m.share_id === s.share_id && m.status === 'active'; });
+  var bids = rows_('Bids').filter(function (b) { return b.share_id === s.share_id && b.status !== 'void'; }), byHand = {};
+  bids.forEach(function (b) { byHand[b.member_id + '|' + b.hand_no] = b; });
+  var cur = {}, nx = {}, sIdx = {}; sIdx[s.share_id] = s;
+  computeDues_([s], { includeNext: true }).forEach(function (x) { if (x.period === open) cur[x.member_id] = x; else if (x.period === next) nx[x.member_id] = x; });
+  var used = {}, top = s.host_note ? 1 : 0;
+  ms.forEach(function (m) { handList_(m.hand_nos).forEach(function (n) { used[n] = 1; if (n > top) top = n; }); });
+  var hands = [], principal = 0, bidsByMember = bidIndex_(sIdx);
+  ms.slice().sort(function (a, b) { var x = handList_(a.hand_nos)[0] || 9999, y = handList_(b.hand_nos)[0] || 9999; return x - y || (a.joined_at < b.joined_at ? -1 : 1); }).forEach(function (m) {
+    var n = num_(m.hands), nos = handList_(m.hand_nos).slice(0, n);
+    while (nos.length < n) { top++; if (!used[top]) nos.push(top); }
+    var c = cur[m.member_id], x = nx[m.member_id], name = (mem[m.member_id] || {}).name || '-';
+    var total = c ? c.base_due : roundCalc_(s, n, bidsByMember[s.share_id + '|' + m.member_id], open, [], '').base;
+    var paid = c && c.status === 'paid' ? (x && x.status === 'paid' ? 2 : 1) : 0;
+    principal += n * num_(s.amount_per_hand);
+    nos.forEach(function (no, i) {
+      var b = byHand[m.member_id + '|' + no] || null;
+      hands.push({ hand_no: no, member_id: m.member_id, name: name, bid: b ? { bid_id: b.bid_id, interest: num_(b.interest), period: b.period } : null, total: i === nos.length - 1 ? total : null, paid: paid, last: i === nos.length - 1 });
+    });
+  });
+  hands.sort(function (a, b) { return a.hand_no - b.hand_no; });
+  var interest = 0; bids.forEach(function (b) { if (b.period < open) interest += num_(b.interest); });
+  principal = money_(principal); interest = money_(interest);
+  var dead = bids.filter(function (b) { return b.period < open; }).length, live = hands.length - hands.filter(function (h) { return h.bid; }).length;
+  var w = hands.filter(function (h) { return h.bid && h.bid.period === open; }).map(function (h) { return { hand_no: h.hand_no, name: h.name, interest: h.bid.interest }; });
+  return { round_no: periodDiff_(s.start_period, open) + 1, period: open, due_date: dueDate_(open, s.due_day), principal: principal, interest: interest, payout: money_(principal + interest), dead_hands: dead, live_hands: live, winners: w, host_note: s.host_note || '', hands: hands };
+}
+function payoutFor_(s, period) {
+  var sIdx = {}; sIdx[s.share_id] = s;
+  var bids = bidIndex_(sIdx), t = 0;
+  rows_('Memberships').forEach(function (m) { if (m.share_id === s.share_id && m.status === 'active') t += roundCalc_(s, num_(m.hands), bids[s.share_id + '|' + m.member_id], period, [], '').base; });
+  return money_(t);
+}
 function publicRow_(x) { // ตัดข้อมูลติดต่อออกสำหรับส่วนดูสถานะ
-  return { share_id: x.share_id, share_name: x.share_name, member_id: x.member_id, member_name: x.member_name, round_no: x.round_no, period: x.period, due_date: x.due_date, hands: x.hands, due: x.due, paid: x.paid, outstanding: x.outstanding, status: x.status, is_overdue: x.is_overdue, upcoming: x.upcoming, last_paid_at: x.last_paid_at };
+  return { share_id: x.share_id, share_name: x.share_name, member_id: x.member_id, member_name: x.member_name, round_no: x.round_no, period: x.period, due_date: x.due_date, hands: x.hands, due: x.due, base_due: x.base_due, interest: x.interest, fine: x.fine, paid: x.paid, outstanding: x.outstanding, status: x.status, is_overdue: x.is_overdue, current: x.current, upcoming: x.upcoming, last_paid_at: x.last_paid_at };
 }
 function periodStats_(dues, period) {
-  var rows = dues.filter(function (d) { return d.period === period; }), paidM = {}, unpaidM = {};
+  var rows = dues.filter(function (d) { return period === 'current' ? d.current : d.period === period; }), paidM = {}, unpaidM = {};
   rows.forEach(function (d) { if (d.status === 'paid') paidM[d.member_id] = 1; else unpaidM[d.member_id] = 1; });
   Object.keys(unpaidM).forEach(function (k) { delete paidM[k]; });
   return { period: period, due: sum_(rows, 'due'), received: sum_(rows, 'paid'), outstanding: sum_(rows, 'outstanding'), paid_members: Object.keys(paidM).length, unpaid_members: Object.keys(unpaidM).length, items: rows.length };
@@ -818,15 +922,21 @@ function shareOut_(s, msAll, payAll) {
   var ms = msAll.filter(function (m) { return m.share_id === s.share_id && m.status === 'active'; });
   var confirmed = payAll.filter(function (p) { return p.share_id === s.share_id && p.status === 'confirmed'; });
   var handsUsed = 0; ms.forEach(function (m) { handsUsed += num_(m.hands); });
-  var lastP = shareLastPeriod_(s, curPeriod_());
-  var roundsToDate = Math.max(0, Math.min(num_(s.total_rounds), periodDiff_(s.start_period, lastP) + 1));
-  var expected = money_(handsUsed * num_(s.amount_per_hand) * roundsToDate), collected = sum_(confirmed, 'amount');
+  var open = openPeriod_(s), lastP = shareLastPeriod_(s, open), principal = money_(handsUsed * num_(s.amount_per_hand));
+  var bids = rows_('Bids').filter(function (b) { return b.share_id === s.share_id && b.status !== 'void'; });
+  var interestAt = function (p) { var t = 0; if (isInterest_(s)) bids.forEach(function (b) { if (b.period < p) t += num_(b.interest); }); return t; };
+  var expected = 0, endR = Math.min(num_(s.total_rounds), periodDiff_(s.start_period, lastP) + 1);
+  for (var r = trackRound_(s); r <= endR; r++) expected += principal + interestAt(periodAdd_(s.start_period, r - 1));
+  expected = money_(expected);
+  var collected = sum_(confirmed, 'amount'), interestNow = money_(interestAt(open));
   return {
     share_id: s.share_id, name: s.name, member_limit: num_(s.member_limit), member_count: ms.length, total_hands: num_(s.total_hands),
     hands_used: handsUsed, amount_per_hand: num_(s.amount_per_hand), monthly_total: money_(num_(s.total_hands) * num_(s.amount_per_hand)),
-    monthly_expected: money_(handsUsed * num_(s.amount_per_hand)), due_day: num_(s.due_day), start_period: s.start_period,
-    end_period: shareEndPeriod_(s), total_rounds: num_(s.total_rounds), current_round: currentRound_(s), payment_channel: s.payment_channel,
+    monthly_expected: money_(principal + interestNow), due_day: num_(s.due_day), start_period: s.start_period,
+    end_period: shareEndPeriod_(s), total_rounds: num_(s.total_rounds), current_round: currentRound_(s), open_period: open, payment_channel: s.payment_channel,
     conditions: s.conditions, status: s.status, status_changed_at: s.status_changed_at, created_at: s.created_at, updated_at: s.updated_at,
+    share_type: isInterest_(s) ? 'interest' : 'fixed', late_fee: num_(s.late_fee), late_time: s.late_fee > 0 ? lateTime_(s) : '', track_from: s.track_from || '', track_round: trackRound_(s), host_note: s.host_note || '',
+    principal_now: principal, interest_now: interestNow, payout_now: money_(principal + interestNow), dead_hands: bids.length, live_hands: Math.max(0, handsUsed - bids.length),
     expected_to_date: expected, collected: collected, outstanding_to_date: money_(Math.max(0, expected - collected))
   };
 }
@@ -871,24 +981,25 @@ function apiOverview() {
   var disp = display_(), shares = publicShares_(), cur = curPeriod_(), c = config_();
   var ms = rows_('Memberships'), pays = rows_('Payments'), dues = computeDues_(shares, {}), memIdx = indexBy_(rows_('Members'), 'member_id');
   var list = shares.map(function (s) {
-    var o = shareOut_(s, ms, pays), d = dues.filter(function (x) { return x.share_id === s.share_id; }), st = periodStats_(d, cur);
+    var o = shareOut_(s, ms, pays), d = dues.filter(function (x) { return x.share_id === s.share_id; }), st = periodStats_(d, 'current');
     var out = {
       share_id: o.share_id, name: o.name, status: o.status, member_count: o.member_count, total_hands: o.total_hands, hands_used: o.hands_used,
       amount_per_hand: o.amount_per_hand, due_day: o.due_day, start_period: o.start_period, end_period: o.end_period, total_rounds: o.total_rounds,
       current_round: o.current_round, payment_channel: disp.show_channel ? o.payment_channel : '', conditions: o.conditions, monthly_expected: o.monthly_expected,
-      this_period: { due_date: dueDate_(cur, s.due_day), paid_members: st.paid_members, unpaid_members: st.unpaid_members, received: st.received, due: st.due },
+      share_type: o.share_type, payout_now: o.payout_now, interest_now: o.interest_now, principal_now: o.principal_now, live_hands: o.live_hands, dead_hands: o.dead_hands, late_fee: o.late_fee, late_time: o.late_time, host_note: o.host_note,
+      this_period: { period: o.open_period, due_date: dueDate_(o.open_period, s.due_day), paid_members: st.paid_members, unpaid_members: st.unpaid_members, received: st.received, due: st.due },
       overdue_members: Object.keys(d.filter(function (x) { return x.is_overdue; }).reduce(function (a, x) { a[x.member_id] = 1; return a; }, {})).length
     };
-    if (!disp.show_amounts) { stripMoney_(out, ['amount_per_hand', 'monthly_expected']); stripMoney_(out.this_period, ['received', 'due']); }
+    if (!disp.show_amounts) { stripMoney_(out, ['amount_per_hand', 'monthly_expected', 'payout_now', 'interest_now', 'principal_now', 'late_fee']); stripMoney_(out.this_period, ['received', 'due']); }
     return out;
   });
   var members = {};
   ms.forEach(function (m) { if (m.status === 'active' && list.some(function (s) { return s.share_id === m.share_id; })) members[m.member_id] = 1; });
   var names = Object.keys(members).map(function (id) { return { member_id: id, name: (memIdx[id] || {}).name || '-' }; }).sort(function (a, b) { return a.name < b.name ? -1 : 1; });
-  var st = periodStats_(dues, cur), overdue = dues.filter(function (x) { return x.is_overdue; });
+  var st = periodStats_(dues, 'current'), overdue = dues.filter(function (x) { return x.is_overdue; });
   var stats = { share_count: list.length, member_count: names.length, paid_members: st.paid_members, unpaid_members: st.unpaid_members, overdue_items: overdue.length, overdue_members: Object.keys(overdue.reduce(function (a, x) { a[x.member_id] = 1; return a; }, {})).length };
   if (disp.show_amounts) { stats.due_this_month = st.due; stats.received_this_month = st.received; stats.outstanding_this_month = st.outstanding; }
-  var unpaid = dues.filter(function (x) { return x.outstanding > 0 && (x.period === cur || x.is_overdue); }).sort(function (a, b) { return a.due_date < b.due_date ? -1 : 1; })
+  var unpaid = dues.filter(function (x) { return x.outstanding > 0 && (x.current || x.is_overdue); }).sort(function (a, b) { return a.due_date < b.due_date ? -1 : 1; })
     .map(function (x) { var o = { share_id: x.share_id, share_name: x.share_name, member_id: x.member_id, member_name: x.member_name, round_no: x.round_no, period: x.period, due_date: x.due_date, status: x.status, is_overdue: x.is_overdue }; if (disp.show_amounts) o.outstanding = x.outstanding; return o; });
   var chart = chartSeries_(dues, 6);
   if (!disp.show_amounts) chart = chart.map(function (x) { var rows = dues.filter(function (d) { return d.period === x.period; }); var paidM = rows.filter(function (d) { return d.status === 'paid'; }).length; return { period: x.period, paid_items: paidM, unpaid_items: rows.length - paidM }; });
@@ -904,16 +1015,19 @@ function apiShareStatus(d) {
   var o = shareOut_(s, rows_('Memberships'), rows_('Payments')), mem = indexBy_(rows_('Members'), 'member_id');
   var dues = computeDues_([s], {}).map(publicRow_);
   var members = rows_('Memberships').filter(function (m) { return m.share_id === s.share_id && m.status === 'active'; })
-    .map(function (m) { return { member_id: m.member_id, name: (mem[m.member_id] || {}).name || '-', hands: num_(m.hands), monthly: money_(num_(m.hands) * num_(s.amount_per_hand)) }; })
+    .map(function (m) { var c = dues.filter(function (x) { return x.member_id === m.member_id && x.current; })[0]; return { member_id: m.member_id, name: (mem[m.member_id] || {}).name || '-', hands: num_(m.hands), monthly: c ? c.base_due : money_(num_(m.hands) * num_(s.amount_per_hand)) }; })
     .sort(function (a, b) { return a.name < b.name ? -1 : 1; });
   delete o.expected_to_date; delete o.collected; delete o.outstanding_to_date;
+  var post = isInterest_(s) ? sharePost_(s) : null;
+  if (post) post.hands.forEach(function (h) { delete h.member_id; if (h.bid) delete h.bid.bid_id; });
+  if (post && !disp.show_amounts) { stripMoney_(post, ['principal', 'interest', 'payout']); post.winners.forEach(function (w) { delete w.interest; }); post.hands.forEach(function (h) { delete h.total; if (h.bid) delete h.bid.interest; }); }
   if (!disp.show_channel) o.payment_channel = '';
   if (!disp.show_amounts) {
-    stripMoney_(o, ['amount_per_hand', 'monthly_total', 'monthly_expected']);
+    stripMoney_(o, ['amount_per_hand', 'monthly_total', 'monthly_expected', 'payout_now', 'interest_now', 'principal_now', 'late_fee']);
     members.forEach(function (m) { delete m.monthly; });
-    dues.forEach(function (x) { stripMoney_(x, ['due', 'paid', 'outstanding']); });
+    dues.forEach(function (x) { stripMoney_(x, ['due', 'paid', 'outstanding', 'base_due', 'interest', 'fine']); });
   }
-  return { share: o, members: members, dues: dues, period: curPeriod_(), today: today_(), display: disp };
+  return { share: o, members: members, dues: dues, post: post, period: curPeriod_(), today: today_(), display: disp };
 }
 
 function apiMemberStatus(d) {
@@ -927,13 +1041,13 @@ function apiMemberStatus(d) {
   rows_('Memberships').forEach(function (x) { if (x.member_id === m.member_id && x.status === 'active') mine[x.share_id] = num_(x.hands); });
   var shares = rows_('Shares').filter(function (s) { return mine[s.share_id] !== undefined && s.status !== 'closed' && hidden.indexOf(s.share_id) < 0; });
   var dues = computeDues_(shares, { memberId: m.member_id, includeNext: true }).map(publicRow_);
-  var cur = curPeriod_(), past = dues.filter(function (x) { return !x.upcoming; }), month = past.filter(function (x) { return x.period === cur; });
+  var cur = curPeriod_(), past = dues.filter(function (x) { return !x.upcoming; }), month = past.filter(function (x) { return x.current; });
   var outs = dues.filter(function (x) { return x.outstanding > 0; }).sort(function (a, b) { return a.due_date < b.due_date ? -1 : 1; });
   var status = 'none';
   if (past.length) status = past.some(function (x) { return x.is_overdue; }) ? 'overdue' : (past.some(function (x) { return x.outstanding > 0; }) ? 'unpaid' : 'paid');
   return {
     member: { member_id: m.member_id, name: m.name }, period: cur, today: today_(),
-    shares: shares.map(function (s) { return { share_id: s.share_id, name: s.name, hands: mine[s.share_id], monthly: money_(mine[s.share_id] * num_(s.amount_per_hand)), due_day: num_(s.due_day), payment_channel: disp.show_channel ? s.payment_channel : '', current_round: currentRound_(s), total_rounds: num_(s.total_rounds) }; }),
+    shares: shares.map(function (s) { var c = month.filter(function (x) { return x.share_id === s.share_id; })[0]; return { share_id: s.share_id, name: s.name, hands: mine[s.share_id], monthly: c ? c.base_due : money_(mine[s.share_id] * num_(s.amount_per_hand)), late_fee: num_(s.late_fee), late_time: num_(s.late_fee) > 0 ? lateTime_(s) : '', due_day: num_(s.due_day), payment_channel: disp.show_channel ? s.payment_channel : '', current_round: currentRound_(s), total_rounds: num_(s.total_rounds) }; }),
     summary: { share_count: shares.length, due_this_month: sum_(month, 'due'), paid_this_month: sum_(month, 'paid'), outstanding_total: sum_(past, 'outstanding'), paid_total: sum_(past, 'paid'), next_due: outs.length ? { date: outs[0].due_date, share_name: outs[0].share_name, amount: outs[0].outstanding } : null, status: status },
     dues: dues
   };
@@ -977,7 +1091,7 @@ function apiSetup(d) {
   var seeded = false;
   if (d.sample && rows_('Shares').length === 0) { seed_(); seeded = true; }
   setConfig_('initialized', 'yes');
-  _rows = {}; syncProps_(); markChange_();
+  _rows = {}; syncProps_(); markChange_(); props_().setProperty('SCHEMA_SIG', schemaSig_());
   audit_('ระบบ', 'SETUP', 'system', '', 'ติดตั้งระบบครั้งแรก', null, { version: APP_VERSION, sample: seeded });
   return { created: created, seeded: seeded, slip_folder: folderOk, spreadsheet_name: ss.getName(), spreadsheet_url: ss.getUrl() };
 }
@@ -1012,7 +1126,7 @@ function apiLookups() {
 }
 
 function apiDashboard() {
-  var shares = rows_('Shares'), cur = curPeriod_(), dues = computeDues_(shares, {}), st = periodStats_(dues, cur);
+  var shares = rows_('Shares'), cur = curPeriod_(), dues = computeDues_(shares, {}), st = periodStats_(dues, 'current');
   var overdue = dues.filter(function (x) { return x.is_overdue; });
   var actives = shares.filter(function (s) { return s.status === 'active'; });
   var memberIds = {};
@@ -1047,11 +1161,15 @@ function apiGetShare(d) {
   var out = shareOut_(s, rows_('Memberships'), rows_('Payments')), dues = computeDues_([s], { withReminders: true });
   var members = rows_('Memberships').filter(function (m) { return m.share_id === s.share_id && m.status === 'active'; }).map(function (m) {
     var mu = mem[m.member_id] || {}, rows = dues.filter(function (x) { return x.member_id === m.member_id; });
-    return { membership_id: m.membership_id, member_id: m.member_id, name: mu.name || '-', phone: mu.phone || '', member_status: mu.status || '', hands: num_(m.hands), monthly: money_(num_(m.hands) * num_(s.amount_per_hand)), paid_total: sum_(rows, 'paid'), outstanding: sum_(rows, 'outstanding'), joined_at: m.joined_at };
+    var c = rows.filter(function (x) { return x.current; })[0];
+    return { membership_id: m.membership_id, member_id: m.member_id, name: mu.name || '-', phone: mu.phone || '', member_status: mu.status || '', hands: num_(m.hands), hand_nos: m.hand_nos || '', monthly: c ? c.base_due : money_(num_(m.hands) * num_(s.amount_per_hand)), paid_total: sum_(rows, 'paid'), outstanding: sum_(rows, 'outstanding'), joined_at: m.joined_at };
   });
   var msIds = {}; rows_('Memberships').forEach(function (m) { if (m.share_id === s.share_id) msIds[m.membership_id] = 1; });
-  var history = rows_('AuditLog').filter(function (l) { return (l.entity === 'share' && l.entity_id === s.share_id) || (l.entity === 'membership' && msIds[l.entity_id]); }).map(logOut_).reverse();
-  return { share: out, members: members, dues: dues, history: history, period: curPeriod_() };
+  var bidIds = {}, mem2 = mem;
+  var bids = rows_('Bids').filter(function (b) { return b.share_id === s.share_id; }).map(function (b) { bidIds[b.bid_id] = 1; return { bid_id: b.bid_id, member_id: b.member_id, name: (mem2[b.member_id] || {}).name || '-', hand_no: num_(b.hand_no), round_no: b.round_no === '' ? '' : num_(b.round_no), period: b.period, interest: num_(b.interest), payout: num_(b.payout), note: b.note, status: b.status, created_at: b.created_at, created_by: b.created_by }; })
+    .sort(function (a, b) { return a.period < b.period ? 1 : a.period > b.period ? -1 : b.hand_no - a.hand_no; });
+  var history = rows_('AuditLog').filter(function (l) { return (l.entity === 'share' && l.entity_id === s.share_id) || (l.entity === 'membership' && msIds[l.entity_id]) || (l.entity === 'bid' && bidIds[l.entity_id]); }).map(logOut_).reverse();
+  return { share: out, members: members, dues: dues, bids: bids, post: isInterest_(s) ? sharePost_(s) : null, history: history, period: curPeriod_() };
 }
 
 function apiSaveShare(d, actor) {
@@ -1078,6 +1196,13 @@ function apiSaveShare(d, actor) {
   var o = s || { share_id: uid_('S'), status: 'active', status_changed_at: '', created_at: t };
   o.name = name; o.member_limit = memberLimit; o.total_hands = totalHands; o.amount_per_hand = amount; o.due_day = dueDay; o.start_period = start;
   o.total_rounds = rounds; o.payment_channel = str_(d.payment_channel, 500); o.conditions = str_(d.conditions, 2000); o.updated_at = t;
+  var type = d.share_type === 'interest' ? 'interest' : 'fixed';
+  if (!isNew && (s.share_type === 'interest') !== (type === 'interest') && rows_('Bids').some(function (b) { return b.share_id === o.share_id && b.status !== 'void'; })) fail('วงนี้มีมือที่รับเงินแล้ว ไม่สามารถเปลี่ยนประเภทวงได้');
+  o.share_type = type === 'interest' ? 'interest' : '';
+  var fee = money_(num_(d.late_fee)); if (fee < 0 || fee > 1000000) fail('ค่าปรับไม่ถูกต้อง');
+  o.late_fee = fee || ''; o.late_time = fee ? lateTime_({ late_time: str_(d.late_time) || '20:00' }) : '';
+  var tf = str_(d.track_from, 7); if (tf && !isPeriod_(tf)) fail('รูปแบบงวดที่เริ่มติดตามไม่ถูกต้อง (ปปปป-ดด)');
+  o.track_from = tf && tf > start ? tf : ''; o.host_note = str_(d.host_note, 300);
   if (isNew) insert_('Shares', o); else save_('Shares', o);
   audit_(actor, isNew ? 'CREATE_SHARE' : 'UPDATE_SHARE', 'share', o.share_id, reason, before, o);
   return { share_id: o.share_id };
@@ -1213,6 +1338,108 @@ function apiImportMembers(d, actor) {
   insertMany_('AuditLog', logs);
   return { imported: s.new, updated: s.update, joined: s.join, skipped: s.skip, errors: errors, summary: s };
 }
+/* ============================ แชร์ดอก: มือที่รับแล้ว ============================ */
+/** กำหนดหมายเลขมือของสมาชิกในวง (เพิ่ม = ต่อท้ายเลขที่ว่าง, ลด = นำมือที่ยังไม่รับออกจากท้าย) */
+function adjustHands_(s, ms, hands) {
+  var nos = handList_(ms.hand_nos), used = {}, top = s.host_note ? 1 : 0;
+  if (s.host_note) used[1] = 1;
+  rows_('Memberships').forEach(function (m) { if (m.share_id === s.share_id && m.status === 'active' && m.membership_id !== ms.membership_id) handList_(m.hand_nos).forEach(function (n) { used[n] = 1; if (n > top) top = n; }); });
+  nos.forEach(function (n) { if (n > top) top = n; });
+  var dead = {}; rows_('Bids').forEach(function (b) { if (b.share_id === s.share_id && b.member_id === ms.member_id && b.status !== 'void') dead[num_(b.hand_no)] = 1; });
+  var n = 1; while (nos.length < hands) { while (used[n] || nos.indexOf(n) >= 0) n++; nos.push(n); }
+  while (nos.length > hands) {
+    var i = -1; for (var k = nos.length - 1; k >= 0; k--) if (!dead[nos[k]]) { i = k; break; }
+    if (i < 0) fail('ลดจำนวนมือไม่ได้ เพราะมือที่เหลือรับเงินไปแล้วทั้งหมด');
+    nos.splice(i, 1);
+  }
+  return nos.sort(function (a, b) { return a - b; }).join(',');
+}
+function bidOr404_(id) { var b = findById_('Bids', id); if (!b) fail('ไม่พบรายการมือที่รับ', 404); return b; }
+/** บันทึกผู้รับเงินงวดนี้ (เปียแชร์): มือนี้จะจ่าย ต้น + ดอก ทุกงวดหลังจากนี้ */
+function apiRecordBid(d, actor) {
+  var s = shareOr404_(d.share_id);
+  if (!isInterest_(s)) fail('วงนี้ไม่ใช่แชร์ดอก (แก้ไขประเภทวงก่อน)');
+  if (s.status === 'closed') fail('วงแชร์ปิดแล้ว');
+  var hand = intIn_(d.hand_no, 1, 1000, 'มือที่'), period = str_(d.period, 7), interest = money_(num_(d.interest));
+  if (!isPeriod_(period)) fail('รูปแบบเดือนไม่ถูกต้อง (ปปปป-ดด)');
+  if (interest < 0 || interest > 10000000) fail('ดอกไม่ถูกต้อง');
+  var ms = rows_('Memberships').filter(function (m) { return m.share_id === s.share_id && m.status === 'active' && handList_(m.hand_nos).indexOf(hand) >= 0; })[0];
+  if (!ms) fail('ไม่พบมือที่ ' + hand + ' ในวงนี้');
+  if (rows_('Bids').some(function (b) { return b.share_id === s.share_id && b.status !== 'void' && num_(b.hand_no) === hand; })) fail('มือที่ ' + hand + ' รับเงินไปแล้ว');
+  var t = now_(), r = periodDiff_(s.start_period, period) + 1;
+  var o = insert_('Bids', { bid_id: uid_('B'), share_id: s.share_id, member_id: ms.member_id, hand_no: hand, round_no: r >= 1 ? r : '', period: period, interest: interest, payout: payoutFor_(s, period), note: str_(d.note, 500), status: 'active', created_at: t, created_by: actor, updated_at: t });
+  audit_(actor, 'RECORD_BID', 'bid', o.bid_id, str_(d.note, 500), null, o);
+  return { bid_id: o.bid_id, payout: num_(o.payout) };
+}
+function apiVoidBid(d, actor) {
+  var b = bidOr404_(d.bid_id);
+  if (b.status === 'void') fail('รายการนี้ถูกยกเลิกแล้ว');
+  var reason = requireReason_(d.reason), before = clean_(b);
+  b.status = 'void'; b.updated_at = now_(); save_('Bids', b);
+  audit_(actor, 'VOID_BID', 'bid', b.bid_id, reason, before, b);
+  return { done: true };
+}
+/** สร้างวงแชร์ดอกจากโพสต์ LINE (หน้าเว็บแยกข้อมูลแล้ว ส่งมาเป็นโครงสร้าง) — สร้างวง สมาชิก มือ ดอก และการชำระงวดปัจจุบันในครั้งเดียว */
+function apiImportSharePost(d, actor) {
+  var sh = d.share || {}, hands = Array.isArray(d.hands) ? d.hands : [];
+  var name = str_(sh.name, 120);
+  if (!name) fail('กรุณาระบุชื่อวงแชร์');
+  if (rows_('Shares').some(function (x) { return x.name === name && x.status !== 'closed'; })) fail('มีวงแชร์ชื่อ "' + name + '" อยู่แล้ว');
+  if (!hands.length || hands.length > 500) fail('ไม่พบรายการมือ หรือมีเกิน 500 มือ');
+  var amount = money_(num_(sh.amount_per_hand)); if (amount <= 0) fail('เงินต้นต่อมือต้องมากกว่า 0');
+  var dueDay = intIn_(sh.due_day, 1, 31, 'วันชำระ'), round = intIn_(sh.round_no, 1, 500, 'งวดที่'), rp = str_(sh.round_period, 7);
+  if (!isPeriod_(rp)) fail('รูปแบบเดือนของงวดปัจจุบันไม่ถูกต้อง');
+  var start = periodAdd_(rp, -(round - 1)), seenNo = {}, seenName = [], byName = {};
+  hands.forEach(function (h, i) {
+    h.hand_no = intIn_(h.hand_no, 1, 1000, 'มือที่ (แถว ' + (i + 1) + ')'); h.name = str_(h.name, 120).replace(/\s+/g, ' ');
+    if (!h.name) fail('มือที่ ' + h.hand_no + ' ไม่มีชื่อ');
+    if (seenNo[h.hand_no]) fail('หมายเลขมือซ้ำ: ' + h.hand_no); seenNo[h.hand_no] = 1;
+    if (h.bid) { if (!isPeriod_(str_(h.bid.period, 7))) fail('มือที่ ' + h.hand_no + ': วันที่รับไม่ถูกต้อง'); if (num_(h.bid.interest) < 0) fail('มือที่ ' + h.hand_no + ': ดอกไม่ถูกต้อง'); }
+    if (!byName[h.name]) { byName[h.name] = []; seenName.push(h.name); }
+    byName[h.name].push(h);
+  });
+  var live = hands.filter(function (h) { return !h.bid; }).length;
+  var rounds = Math.max(round, intIn_(sh.total_rounds || (round - 1 + live), 1, 500, 'จำนวนงวดทั้งหมด'));
+  var t = now_(), fee = money_(num_(sh.late_fee));
+  var s = { share_id: uid_('S'), name: name, member_limit: seenName.length, total_hands: hands.length, amount_per_hand: amount, due_day: dueDay, start_period: start, total_rounds: rounds,
+    payment_channel: str_(sh.payment_channel, 500), conditions: str_(sh.conditions, 2000), status: 'active', status_changed_at: '', created_at: t, updated_at: t,
+    share_type: 'interest', late_fee: fee || '', late_time: fee ? lateTime_({ late_time: str_(sh.late_time) || '20:00' }) : '', track_from: round > 1 ? rp : '', host_note: str_(sh.host_note, 300) };
+  insert_('Shares', s);
+  var logs = [];
+  function log(action, entity, id, after, reason) { logs.push({ log_id: uid_('L'), timestamp: t, actor: actor || 'ระบบ', action: action, entity: entity, entity_id: id, reason: reason || 'สร้างวงจากโพสต์ LINE', before: '', after: after ? JSON.stringify(clean_(after)) : '' }); }
+  log('CREATE_SHARE', 'share', s.share_id, s);
+  var members = {}; rows_('Members').forEach(function (m) { if (m.status !== 'deleted') members[m.name] = m; });
+  var newMem = [], newMs = [], newBids = [], newPays = [], reused = 0;
+  var deadline = dueDate_(rp, dueDay) + ' ' + (s.late_time || '20:00') + ':00', paidAt = t < deadline ? t : deadline;
+  seenName.forEach(function (nm) {
+    var list = byName[nm], m = members[nm];
+    if (!m) { m = { member_id: uid_('U'), name: nm, phone: '', line_id: '', note: '', status: 'active', created_at: t, updated_at: t }; newMem.push(m); members[nm] = m; log('CREATE_MEMBER', 'member', m.member_id, m); }
+    else { reused++; if (m.status !== 'active') fail('สมาชิก "' + nm + '" ถูกระงับอยู่ กรุณาเปิดใช้งานก่อน'); }
+    var ms = { membership_id: uid_('MS'), share_id: s.share_id, member_id: m.member_id, hands: list.length, status: 'active', joined_at: t, updated_at: t, hand_nos: list.map(function (h) { return h.hand_no; }).sort(function (a, b) { return a - b; }).join(',') };
+    newMs.push(ms); log('ADD_MEMBERSHIP', 'membership', ms.membership_id, ms);
+    var mb = [];
+    list.forEach(function (h) {
+      if (!h.bid) return;
+      var r = periodDiff_(start, h.bid.period) + 1;
+      var b = { bid_id: uid_('B'), share_id: s.share_id, member_id: m.member_id, hand_no: h.hand_no, round_no: '', period: h.bid.period, interest: money_(num_(h.bid.interest)), payout: '', note: 'นำเข้าจากโพสต์ LINE', status: 'active', created_at: t, created_by: actor, updated_at: t };
+      newBids.push(b); mb.push(b); log('RECORD_BID', 'bid', b.bid_id, b);
+    });
+    // ✅ = จ่ายงวดปัจจุบันแล้ว, ✅✅ = จ่ายล่วงหน้างวดถัดไปด้วย
+    [1, 2].forEach(function (k) {
+      var period = periodAdd_(rp, k - 1), amt = 0;
+      list.forEach(function (h) { if (num_(h.paid) >= k) amt += amount + (h.bid && h.bid.period < period ? num_(h.bid.interest) : 0); });
+      if (amt > 0 && round + k - 1 <= rounds) {
+        var tx = { tx_id: uid_('T'), share_id: s.share_id, member_id: m.member_id, round_no: round + k - 1, period: period, amount: money_(amt), status: 'confirmed', channel: 'โอนเงิน', slip_file_id: '', note: 'นำเข้าจากโพสต์ LINE (' + (k === 1 ? '✅' : '✅✅ จ่ายล่วงหน้า') + ')', paid_at: paidAt, recorded_at: t, recorded_by: actor, request_id: 'post-' + Utilities.getUuid(), edit_count: '0', updated_at: t };
+        newPays.push(tx); log('RECORD_PAYMENT', 'payment', tx.tx_id, tx);
+      }
+    });
+  });
+  insertMany_('Members', newMem); insertMany_('Memberships', newMs); insertMany_('Bids', newBids); insertMany_('Payments', newPays);
+  var post = sharePost_(s);
+  logs.push({ log_id: uid_('L'), timestamp: t, actor: actor || 'ระบบ', action: 'IMPORT_SHARE_POST', entity: 'share', entity_id: s.share_id, reason: 'สร้างวงจากโพสต์ LINE', before: '', after: JSON.stringify({ hands: hands.length, members: seenName.length, new_members: newMem.length, bids: newBids.length, payments: newPays.length, principal: post.principal, interest: post.interest, payout: post.payout }) });
+  insertMany_('AuditLog', logs);
+  return { share_id: s.share_id, members: seenName.length, new_members: newMem.length, reused_members: reused, hands: hands.length, bids: newBids.length, payments: newPays.length, principal: post.principal, interest: post.interest, payout: post.payout, round_no: post.round_no, period: post.period };
+}
 function apiSetMemberStatus(d, actor) {
   var m = memberOr404_(d.member_id), status = str_(d.status);
   if (['active', 'inactive'].indexOf(status) < 0) fail('สถานะไม่ถูกต้อง');
@@ -1243,6 +1470,7 @@ function apiSaveMembership(d, actor) {
   if (existing) {
     var hasPay = rows_('Payments').some(function (p) { return p.share_id === s.share_id && p.member_id === existing.member_id && p.status !== 'void'; });
     var reason = hasPay ? requireReason_(d.reason) : str_(d.reason, 500), before = clean_(existing);
+    if (isInterest_(s)) existing.hand_nos = adjustHands_(s, existing, hands);
     existing.hands = hands; existing.updated_at = t; save_('Memberships', existing);
     audit_(actor, 'UPDATE_MEMBERSHIP', 'membership', existing.membership_id, reason, before, existing);
     return { membership_id: existing.membership_id };
@@ -1251,7 +1479,7 @@ function apiSaveMembership(d, actor) {
   if (m.status !== 'active') fail('สมาชิกคนนี้ถูกระงับ');
   if (active.some(function (x) { return x.member_id === m.member_id; })) fail('สมาชิกคนนี้อยู่ในวงแชร์แล้ว (แก้ไขจำนวนมือได้ที่รายการสมาชิกของวง)');
   if (active.length + 1 > num_(s.member_limit)) fail('จำนวนสมาชิกครบตามที่กำหนดแล้ว (' + s.member_limit + ' คน)');
-  var o = insert_('Memberships', { membership_id: uid_('MS'), share_id: s.share_id, member_id: m.member_id, hands: hands, status: 'active', joined_at: t, updated_at: t });
+  var o = insert_('Memberships', { membership_id: uid_('MS'), share_id: s.share_id, member_id: m.member_id, hands: hands, status: 'active', joined_at: t, updated_at: t, hand_nos: isInterest_(s) ? adjustHands_(s, { member_id: m.member_id, hand_nos: '' }, hands) : '' });
   audit_(actor, 'ADD_MEMBERSHIP', 'membership', o.membership_id, '', null, o);
   return { membership_id: o.membership_id };
 }
@@ -1259,6 +1487,7 @@ function apiRemoveMembership(d, actor) {
   var ms = findById_('Memberships', d.membership_id);
   if (!ms || ms.status !== 'active') fail('ไม่พบข้อมูลการเป็นสมาชิก', 404);
   if (rows_('Payments').some(function (p) { return p.share_id === ms.share_id && p.member_id === ms.member_id && p.status !== 'void'; })) fail('สมาชิกมีประวัติการชำระเงินในวงนี้แล้ว ไม่สามารถนำออกได้ เพื่อรักษาประวัติการตรวจสอบ');
+  if (rows_('Bids').some(function (b) { return b.share_id === ms.share_id && b.member_id === ms.member_id && b.status !== 'void'; })) fail('สมาชิกมีมือที่รับเงินไปแล้วในวงนี้ ไม่สามารถนำออกได้');
   var reason = requireReason_(d.reason), before = clean_(ms);
   ms.status = 'removed'; ms.updated_at = now_(); save_('Memberships', ms);
   audit_(actor, 'REMOVE_MEMBERSHIP', 'membership', ms.membership_id, reason, before, ms);
@@ -1268,18 +1497,24 @@ function apiRemoveMembership(d, actor) {
 function apiPaymentBoard(d) {
   var shares = rows_('Shares');
   if (d.share_id) shares = shares.filter(function (s) { return s.share_id === d.share_id; });
-  var sIdx = indexBy_(shares, 'share_id'), mem = indexBy_(rows_('Members'), 'member_id'), period = str_(d.period) || curPeriod_();
-  var dues = computeDues_(shares, { period: period === 'all' ? '' : period, withReminders: true });
-  var txs = rows_('Payments').filter(function (p) { return sIdx[p.share_id] && (period === 'all' || p.period === period); }).map(function (p) { return enrichTx_(p, mem, sIdx); }).sort(function (a, b) { return a.recorded_at < b.recorded_at ? 1 : -1; });
+  var sIdx = indexBy_(shares, 'share_id'), mem = indexBy_(rows_('Members'), 'member_id'), period = str_(d.period) || 'open';
+  var dues = computeDues_(shares, { period: period === 'all' || period === 'open' ? '' : period, withReminders: true });
+  var openP = {};
+  if (period === 'open') { dues = dues.filter(function (x) { return x.current; }); shares.forEach(function (s) { openP[s.share_id] = openPeriod_(s); }); }
+  var txs = rows_('Payments').filter(function (p) { return sIdx[p.share_id] && (period === 'all' || (period === 'open' ? p.period === openP[p.share_id] : p.period === period)); }).map(function (p) { return enrichTx_(p, mem, sIdx); }).sort(function (a, b) { return a.recorded_at < b.recorded_at ? 1 : -1; });
   var counts = { paid: 0, unpaid: 0, overdue: 0, partial: 0 };
   dues.forEach(function (x) { counts[x.status]++; });
   return { period: period, current_period: curPeriod_(), dues: dues, transactions: txs, counts: counts, totals: { due: sum_(dues, 'due'), paid: sum_(dues, 'paid'), outstanding: sum_(dues, 'outstanding') } };
 }
-function roundDue_(s, memberId, round) {
+/** ยอดที่ต้องชำระของรอบ (รวมดอกและค่าปรับ) — extra: การชำระที่กำลังจะบันทึก { a: จำนวนเงิน, t: เวลาที่ชำระ } */
+function roundDue_(s, memberId, round, extra, excludeId) {
   var ms = rows_('Memberships').filter(function (m) { return m.share_id === s.share_id && m.member_id === memberId && m.status === 'active'; })[0];
   if (!ms) fail('สมาชิกไม่ได้อยู่ในวงแชร์นี้');
   if (round < 1 || round > num_(s.total_rounds)) fail('รอบที่ระบุไม่อยู่ในช่วงของวงแชร์ (1-' + s.total_rounds + ')');
-  return money_(num_(ms.hands) * num_(s.amount_per_hand));
+  var sIdx = {}; sIdx[s.share_id] = s;
+  var list = rows_('Payments').filter(function (p) { return p.share_id === s.share_id && p.member_id === memberId && num_(p.round_no) === round && p.status === 'confirmed' && p.tx_id !== excludeId; }).map(function (p) { return { a: num_(p.amount), t: p.paid_at }; });
+  if (extra) list.push(extra);
+  return roundCalc_(s, num_(ms.hands), bidIndex_(sIdx)[s.share_id + '|' + memberId], periodAdd_(s.start_period, round - 1), list, now_()).due;
 }
 function paidSum_(s, memberId, round, excludeId) {
   var t = 0;
@@ -1303,16 +1538,17 @@ function apiRecordPayment(d, actor) {
   if (!rid) fail('คำขอไม่สมบูรณ์ (ไม่มีรหัสอ้างอิงคำขอ)');
   var dup = findBy_('Payments', 'request_id', rid);
   if (dup) return { tx_id: dup.tx_id, duplicate: true };
-  var s = shareOr404_(d.share_id), m = memberOr404_(d.member_id), round = num_(d.round_no), due = roundDue_(s, m.member_id, round);
+  var s = shareOr404_(d.share_id), m = memberOr404_(d.member_id), round = num_(d.round_no);
   if (s.status === 'closed') fail('วงแชร์ปิดแล้ว ไม่สามารถบันทึกการชำระได้');
   var amount = money_(num_(d.amount));
   if (amount <= 0) fail('จำนวนเงินต้องมากกว่า 0');
-  var paid = paidSum_(s, m.member_id, round, '');
-  if (paid + amount > due + 0.001) fail('จำนวนเงินเกินยอดคงเหลือของรอบนี้ (คงเหลือ ' + money_(due - paid).toLocaleString() + ' บาท)');
   var t = now_(), paidAt = str_(d.paid_at, 19) || t;
   if (paidAt.length === 16) paidAt += ':00';
   if (!isDateTime_(paidAt)) fail('รูปแบบวันเวลาที่ชำระไม่ถูกต้อง');
   if (paidAt > t) fail('วันเวลาที่ชำระต้องไม่เป็นเวลาในอนาคต');
+  var due = roundDue_(s, m.member_id, round, { a: amount, t: paidAt }, '');
+  var paid = paidSum_(s, m.member_id, round, '');
+  if (paid + amount > due + 0.001) fail('จำนวนเงินเกินยอดคงเหลือของรอบนี้ (คงเหลือ ' + money_(due - paid).toLocaleString() + ' บาท)');
   var recorder = str_(d.recorded_by, 60) || actor;
   var txId = uid_('T'), fileId = d.slip ? saveSlip_(d.slip, txId) : '';
   var tx = insert_('Payments', { tx_id: txId, share_id: s.share_id, member_id: m.member_id, round_no: round, period: periodAdd_(s.start_period, round - 1), amount: amount, status: 'confirmed', channel: str_(d.channel, 60) || 'โอนเงิน', slip_file_id: fileId, note: str_(d.note, 500), paid_at: paidAt, recorded_at: t, recorded_by: recorder, request_id: rid, edit_count: '0', updated_at: t });
@@ -1327,7 +1563,7 @@ function apiEditPayment(d, actor) {
   var amount = d.amount !== undefined && d.amount !== '' ? money_(num_(d.amount)) : num_(tx.amount);
   var round = d.round_no !== undefined && d.round_no !== '' ? num_(d.round_no) : num_(tx.round_no);
   if (amount <= 0) fail('จำนวนเงินต้องมากกว่า 0');
-  var due = roundDue_(s, tx.member_id, round);
+  var due = roundDue_(s, tx.member_id, round, { a: amount, t: tx.paid_at }, tx.tx_id);
   if (paidSum_(s, tx.member_id, round, tx.tx_id) + amount > due + 0.001) fail('ยอดรวมของรอบนี้จะเกินยอดที่ต้องชำระ (' + due.toLocaleString() + ' บาท)');
   // วันเวลาที่ชำระและเวลาที่บันทึกเดิมจะไม่ถูกเปลี่ยนแปลง (ค่าเดิมเก็บไว้ใน AuditLog)
   tx.amount = amount; tx.round_no = round; tx.period = periodAdd_(s.start_period, round - 1);
@@ -1473,7 +1709,7 @@ function apiSystemCheck() {
   try { var fid = config_().slip_folder_id; if (fid) { folderMsg = DriveApp.getFolderById(fid).getName(); folderOk = true; } else folderMsg = 'ยังไม่มีโฟลเดอร์ (จะสร้างอัตโนมัติเมื่อแนบหลักฐานครั้งแรก)'; } catch (e) { folderMsg = 'เข้าถึงโฟลเดอร์ไม่ได้: ' + (e.message || e); }
   return { ping: ping, spreadsheet: ss ? { name: ss.getName(), url: ss.getUrl(), id: ss.getId() } : null, counts: counts, write_test: { ok: writeOk, message: writeMsg }, slip_folder: { ok: folderOk, message: folderMsg } };
 }
-function apiRepair(d, actor) { var created = ensureSheets_(getSS_(false)); _rows = {}; bumpAllSheets_(); syncProps_(); audit_(actor, 'REPAIR_DATABASE', 'system', '', '', null, { created: created }); return { created: created, ping: apiPing() }; }
+function apiRepair(d, actor) { var created = ensureSheets_(getSS_(false)); _rows = {}; bumpAllSheets_(); props_().setProperty('SCHEMA_SIG', schemaSig_()); syncProps_(); audit_(actor, 'REPAIR_DATABASE', 'system', '', '', null, { created: created }); return { created: created, ping: apiPing() }; }
 function apiBackup(d, actor) {
   var ss = getSS_(false), name = 'สำรองข้อมูลวงแชร์ ' + Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HHmm');
   var copy = DriveApp.getFileById(ss.getId()).makeCopy(name);
@@ -1513,7 +1749,7 @@ function authorize() { getSS_(true); DriveApp.getRootFolder(); CacheService.getS
    ส่วนที่ 1 ดูสถานะการชำระ (ไม่ต้องเข้าสู่ระบบ) · ส่วนที่ 2 ส่วนจัดการของท้าวแชร์
    ข้อมูลทั้งหมดเก็บใน Google Sheet ผ่าน Google Apps Script Web App
    ===================================================================== */
-const APP_VERSION = '2.4.0';
+const APP_VERSION = '2.5.0';
 // ค่าที่ฝังในไฟล์ (สร้างจากเมนู "ตั้งค่าฐานข้อมูล" → "ไฟล์ HTML พร้อมใช้งาน")
 const EMBEDDED_API_URL = '';
 const EMBEDDED_VIEW_ONLY = false;
@@ -1606,7 +1842,7 @@ const TH_MS = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','ม
 function fmtDate(s) { if (!s) return '-'; const [y, m, d] = s.substr(0, 10).split('-'); if (!d) return s; return `${+d} ${TH_MS[+m - 1]} ${+y + 543}`; }
 function fmtTime(s) { return s && s.length > 10 ? s.substr(11, 8) : '-'; }
 function fmtDT(s) { return s ? fmtDate(s) + (s.length > 10 ? ' ' + s.substr(11, 5) : '') : '-'; }
-function fmtPeriod(p, short) { if (!p || p === 'all') return 'ทุกเดือน'; const [y, m] = p.split('-'); return `${(short ? TH_MS : TH_M)[+m - 1]} ${+y + 543}`; }
+function fmtPeriod(p, short) { if (!p || p === 'all') return 'ทุกเดือน'; if (p === 'open') return 'งวดปัจจุบัน'; const [y, m] = p.split('-'); return `${(short ? TH_MS : TH_M)[+m - 1]} ${+y + 543}`; }
 function bkkParts(d = new Date()) { const o = {}; new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).formatToParts(d).forEach(p => o[p.type] = p.value); if (o.hour === '24') o.hour = '00'; return o; }
 function bkkPeriod() { const p = bkkParts(); return `${p.year}-${p.month}`; }
 function bkkToday() { const p = bkkParts(); return `${p.year}-${p.month}-${p.day}`; }
@@ -1618,8 +1854,8 @@ const TXSTATUS = { confirmed: 'บันทึกแล้ว', void: 'ยกเ
 const SHSTATUS = { active: 'กำลังดำเนินการ', suspended: 'ระงับชั่วคราว', closed: 'ปิดวงแล้ว' };
 const USTATUS = { active: 'ใช้งาน', inactive: 'ระงับ' };
 const chip = (st, map = STATUS) => `<span class="chip ${esc(st)}">${esc(map[st] || st)}</span>`;
-const ACTION_TH = { SETUP: 'ติดตั้งระบบ', UNLOCK: 'เข้าส่วนจัดการ', SET_PASSWORDS: 'เปลี่ยนรหัสส่วนจัดการ', RESET_PASSWORDS: 'คืนค่ารหัสส่วนจัดการ', UPDATE_DISPLAY: 'ตั้งค่าการแสดงผลหน้าสมาชิก', UNLOCK_FAIL: 'กรอกรหัสส่วนจัดการผิด', SET_PIN: 'ตั้ง/เปลี่ยนรหัสส่วนจัดการ', REMOVE_PIN: 'ยกเลิกรหัสส่วนจัดการ', RECORD_PAYMENT: 'บันทึกการชำระเงิน', EDIT_PAYMENT: 'แก้ไขรายการชำระ', VOID_PAYMENT: 'ยกเลิกรายการชำระ', CREATE_SHARE: 'สร้างวงแชร์', UPDATE_SHARE: 'แก้ไขวงแชร์', SHARE_STATUS_ACTIVE: 'เปิดใช้งานวงแชร์', SHARE_STATUS_SUSPENDED: 'ระงับวงแชร์ชั่วคราว', SHARE_STATUS_CLOSED: 'ปิดวงแชร์', CREATE_MEMBER: 'เพิ่มสมาชิก', UPDATE_MEMBER: 'แก้ไขข้อมูลสมาชิก', ACTIVATE_MEMBER: 'เปิดใช้งานสมาชิก', DEACTIVATE_MEMBER: 'ระงับสมาชิก', DELETE_MEMBER: 'ลบสมาชิก', ADD_MEMBERSHIP: 'เพิ่มสมาชิกเข้าวง', UPDATE_MEMBERSHIP: 'แก้ไขจำนวนมือ', REMOVE_MEMBERSHIP: 'นำสมาชิกออกจากวง', LOG_REMINDER: 'ส่งข้อความทวงถาม', UPDATE_CONFIG: 'แก้ไขค่าระบบ', REPAIR_DATABASE: 'ซ่อมแซมฐานข้อมูล', BACKUP: 'สำรองข้อมูล', IMPORT_MEMBERS: 'นำเข้าสมาชิก' };
-const FIELD_TH = { amount: 'จำนวนเงิน', round_no: 'รอบ', period: 'รอบเดือน', status: 'สถานะ', note: 'หมายเหตุ', channel: 'ช่องทาง', name: 'ชื่อ', hands: 'จำนวนมือ', total_hands: 'จำนวนมือทั้งหมด', amount_per_hand: 'เงินต่อมือ', due_day: 'วันชำระ', start_period: 'เดือนเริ่มต้น', total_rounds: 'จำนวนรอบ', member_limit: 'จำนวนสมาชิก', payment_channel: 'ช่องทางชำระ', conditions: 'เงื่อนไข', phone: 'โทรศัพท์', line_id: 'LINE ID', email: 'อีเมล', username: 'ชื่อผู้ใช้', manager_id: 'ท้าวแชร์', permissions: 'สิทธิ์', reject_reason: 'เหตุผลปฏิเสธ', confirmed_at: 'วันที่ยืนยัน', edit_count: 'จำนวนครั้งที่แก้ไข', system_name: 'ชื่อระบบ', reminder_days_before: 'แจ้งเตือนล่วงหน้า (วัน)', reminder_template: 'ข้อความแจ้งเตือน', manager_name: 'ชื่อท้าวแชร์', paid_at: 'วันเวลาที่ชำระ', recorded_by: 'ผู้บันทึก' };
+const ACTION_TH = { SETUP: 'ติดตั้งระบบ', UNLOCK: 'เข้าส่วนจัดการ', SET_PASSWORDS: 'เปลี่ยนรหัสส่วนจัดการ', RESET_PASSWORDS: 'คืนค่ารหัสส่วนจัดการ', UPDATE_DISPLAY: 'ตั้งค่าการแสดงผลหน้าสมาชิก', UNLOCK_FAIL: 'กรอกรหัสส่วนจัดการผิด', SET_PIN: 'ตั้ง/เปลี่ยนรหัสส่วนจัดการ', REMOVE_PIN: 'ยกเลิกรหัสส่วนจัดการ', RECORD_PAYMENT: 'บันทึกการชำระเงิน', EDIT_PAYMENT: 'แก้ไขรายการชำระ', VOID_PAYMENT: 'ยกเลิกรายการชำระ', CREATE_SHARE: 'สร้างวงแชร์', UPDATE_SHARE: 'แก้ไขวงแชร์', SHARE_STATUS_ACTIVE: 'เปิดใช้งานวงแชร์', SHARE_STATUS_SUSPENDED: 'ระงับวงแชร์ชั่วคราว', SHARE_STATUS_CLOSED: 'ปิดวงแชร์', CREATE_MEMBER: 'เพิ่มสมาชิก', UPDATE_MEMBER: 'แก้ไขข้อมูลสมาชิก', ACTIVATE_MEMBER: 'เปิดใช้งานสมาชิก', DEACTIVATE_MEMBER: 'ระงับสมาชิก', DELETE_MEMBER: 'ลบสมาชิก', ADD_MEMBERSHIP: 'เพิ่มสมาชิกเข้าวง', UPDATE_MEMBERSHIP: 'แก้ไขจำนวนมือ', REMOVE_MEMBERSHIP: 'นำสมาชิกออกจากวง', LOG_REMINDER: 'ส่งข้อความทวงถาม', UPDATE_CONFIG: 'แก้ไขค่าระบบ', REPAIR_DATABASE: 'ซ่อมแซมฐานข้อมูล', BACKUP: 'สำรองข้อมูล', IMPORT_MEMBERS: 'นำเข้าสมาชิก', RECORD_BID: 'บันทึกมือที่รับเงิน (เปีย)', VOID_BID: 'ยกเลิกรายการมือที่รับเงิน', IMPORT_SHARE_POST: 'สร้างวงจากโพสต์ LINE' };
+const FIELD_TH = { amount: 'จำนวนเงิน', round_no: 'รอบ', period: 'รอบเดือน', status: 'สถานะ', note: 'หมายเหตุ', channel: 'ช่องทาง', name: 'ชื่อ', hands: 'จำนวนมือ', total_hands: 'จำนวนมือทั้งหมด', amount_per_hand: 'เงินต่อมือ', due_day: 'วันชำระ', start_period: 'เดือนเริ่มต้น', total_rounds: 'จำนวนรอบ', member_limit: 'จำนวนสมาชิก', payment_channel: 'ช่องทางชำระ', conditions: 'เงื่อนไข', phone: 'โทรศัพท์', line_id: 'LINE ID', email: 'อีเมล', username: 'ชื่อผู้ใช้', manager_id: 'ท้าวแชร์', permissions: 'สิทธิ์', reject_reason: 'เหตุผลปฏิเสธ', confirmed_at: 'วันที่ยืนยัน', edit_count: 'จำนวนครั้งที่แก้ไข', system_name: 'ชื่อระบบ', reminder_days_before: 'แจ้งเตือนล่วงหน้า (วัน)', reminder_template: 'ข้อความแจ้งเตือน', manager_name: 'ชื่อท้าวแชร์', paid_at: 'วันเวลาที่ชำระ', recorded_by: 'ผู้บันทึก', share_type: 'ประเภทวง', late_fee: 'ค่าปรับ', late_time: 'เวลาส่งยอด', track_from: 'เริ่มติดตามตั้งแต่', host_note: 'มือท้าว', hand_nos: 'มือที่', hand_no: 'มือที่', interest: 'ดอก', payout: 'ยอดรับ' };
 
 class AppError extends Error { constructor(m, code) { super(m); this.code = code; } }
 
@@ -2030,7 +2266,7 @@ const API = {
   async call(action, data = {}, opt = {}) {
     if (!READS.has(action) || opt.fresh || opt.url) {
       const t0 = Date.now(), d = await this.net(action, data, opt);
-      if (!READS.has(action) && !NOWRITE.has(action)) { S.dirtyAt = t0 + 1; prefetchManage(1500, true); }   // หลังบันทึกข้อมูล อ่านใหม่จากเซิร์ฟเวอร์เสมอ
+      if (!READS.has(action) && !NOWRITE.has(action)) { S.dirtyAt = t0 + 1; S.ov = null; prefetchManage(1500, true); }   // หลังบันทึกข้อมูล อ่านใหม่จากเซิร์ฟเวอร์เสมอ
       if (READS.has(action)) cachePut(action, data, d, t0);
       return d;
     }
@@ -2108,7 +2344,7 @@ function dropManageCache() {
   localStorage.removeItem(LS_REM); persistCache();
 }
 /* โหลดหน้าที่น่าจะเปิดต่อไว้ล่วงหน้า (เบื้องหลัง) — กดเมนูแล้วขึ้นทันที */
-const PREFETCH = () => [['dashboard', {}], ['lookups', {}], ['listMembers', {}], ['listShares', {}], ['paymentBoard', { share_id: '', period: bkkPeriod() }], ['listReminders', { share_id: '' }], ['getConfig', {}], ['getDisplay', {}]];
+const PREFETCH = () => [['dashboard', {}], ['lookups', {}], ['listMembers', {}], ['listShares', {}], ['paymentBoard', { share_id: '', period: 'open' }], ['listReminders', { share_id: '' }], ['getConfig', {}], ['getDisplay', {}]];
 let pfTm;
 function prefetchManage(delay = 700, onlyCached = false) {
   clearTimeout(pfTm);
@@ -2297,6 +2533,190 @@ async function overviewData(force) { if (!S.ov || force) S.ov = await API.call('
    ===================================================================== */
 const BLOCK_TH = { stats: { t: 'สรุปตัวเลขภาพรวมเดือนนี้', d: 'จำนวนวง สมาชิก คนที่ชำระแล้ว/ยังไม่ชำระ และยอดเงิน', i: 'grid' }, shares: { t: 'การ์ดวงแชร์', d: 'รายละเอียดแต่ละวง รอบปัจจุบัน วันครบกำหนด ความคืบหน้า', i: 'layers' }, unpaid: { t: 'รายชื่อที่ยังไม่ชำระ', d: 'สมาชิกที่ยังไม่ชำระรอบนี้และที่เกินกำหนด', i: 'alert' }, chart: { t: 'กราฟการชำระรายเดือน', d: 'เปรียบเทียบยอด/จำนวนการชำระ 6 เดือนล่าสุด', i: 'chart' } };
 
+/* ===================== แชร์ดอก: โพสต์ LINE ===================== */
+const beYY = p => String((+p.substr(0, 4) + 543) % 100).padStart(2, '0');
+const postDate = (period, day, sep = '-') => `${String(day).padStart(2, '0')}${sep}${period.substr(5, 2)}${sep}${beYY(period)}`;
+const fmtBid = b => `❌${money(b.interest)}฿ ${postDate(b.period, 1)}`;
+/** สร้างข้อความโพสต์ LINE จากข้อมูลวง (รูปแบบเดียวกับที่ท้าวแชร์ใช้) */
+function postText(s, p) {
+  const L = [`${s.name}✨`];
+  if (s.payment_channel) L.push(`โอน: ${s.payment_channel}`);
+  L.push(`📆ทุกวันที่ ${s.due_day} ของเดือน📆`, '', `ต้นทั้งหมด ${money(p.principal)}฿ 🌸`, '', `✅งวดที่ ${p.round_no}📅 ${postDate(p.period, s.due_day, '/')}`, `🌸ดอก = ${money(p.interest)}฿🌸`, `👉ยอดรับ = ${money(p.payout)}`, '');
+  if (p.host_note) L.push(`1. ${p.host_note}`);
+  p.hands.forEach(h => L.push(`${h.hand_no}. ${h.name}${h.bid ? `❌${money(h.bid.interest)}฿ ${postDate(h.bid.period, s.due_day)}` : ''}${h.total != null ? `🟰${money(h.total)}` : ''}${'✅'.repeat(h.paid || 0)}`));
+  if (s.conditions) L.push('', s.conditions);
+  if (s.late_fee && !/ปรับ/.test(s.conditions || '')) L.push(`(ส่งยอดก่อน ${s.late_time} น. เลยเวลาปรับ ${money(s.late_fee)} บาท)`);
+  return L.join('\n').replace(/\n{3,}/g, '\n\n');
+}
+/** รายการมือแบบโพสต์ (ใช้ทั้งหน้าสมาชิกและหน้าจัดการ) */
+function handsHTML(p, money_on = true) {
+  return `<ul class="hands">${p.host_note ? `<li class="host"><span class="no">1.</span><span class="nm">${esc(p.host_note)}</span></li>` : ''}${p.hands.map(h => `<li><span class="no">${h.hand_no}.</span><span class="nm">${esc(h.name)}</span>${h.bid ? `<span class="bid" title="รับเงินแล้ว">❌${money_on && h.bid.interest !== undefined ? money(h.bid.interest) + '฿ ' : ''}${postDate(h.bid.period, 1)}</span>` : ''}${h.total != null && money_on ? `<span class="tot">🟰${money(h.total)}</span>` : ''}${h.paid ? `<span class="ok" title="${h.paid > 1 ? 'จ่ายงวดนี้และงวดถัดไปแล้ว' : 'จ่ายงวดนี้แล้ว'}">${'✅'.repeat(h.paid)}</span>` : ''}</li>`).join('')}</ul>
+    <div class="tiny muted mt-s">❌ = มือที่รับเงินแล้ว (ดอก ฿ · วันที่รับ) — จ่ายต้น + ดอกทุกงวด · 🟰 = ยอดที่ต้องจ่ายงวดนี้ของแต่ละคน · ✅ = จ่ายงวดนี้แล้ว</div>`;
+}
+function postSumHTML(p, s) {
+  return `<div class="post-sum"><div><span>งวดที่ ${p.round_no} · ${fmtDate(p.due_date)}</span><b>${p.live_hands} มือรอรับ</b></div><div><span>ต้นทั้งหมด</span><b>${baht(p.principal)}</b></div><div><span>ดอกรวม (${p.dead_hands} มือที่รับแล้ว)</span><b>${baht(p.interest)}</b></div><div class="pay"><span>ยอดรับงวดนี้</span><b>${baht(p.payout)}</b>${(p.winners || []).length ? `<span>ผู้รับ: ${p.winners.map(w => `${esc(w.name)} (มือ ${w.hand_no}${w.interest !== undefined ? ` ดอก ${money(w.interest)}` : ''})`).join(', ')}</span>` : ''}</div></div>
+    ${s && s.late_fee ? `<div class="small" style="color:var(--orange)">${ic('clock')} ส่งยอดก่อน ${esc(s.late_time)} น. ของวันครบกำหนด เลยเวลาปรับ ${baht(s.late_fee)}</div>` : ''}`;
+}
+/*POSTPARSE*/
+/** แยกข้อมูลจากโพสต์วงแชร์ใน LINE: ชื่อวง ช่องทางโอน วันชำระ งวด ดอก ยอดรับ และรายการมือ (❌ดอก฿ วันที่ / 🟰ยอด / ✅จ่ายแล้ว) */
+function parseSharePost(text) {
+  const num = v => Number(String(v).replace(/[,\s]/g, '')) || 0;
+  const strip = v => String(v).replace(/[\u{1F000}-\u{1FAFF}\u{2190}-\u{2BFF}\u{FE0F}\u{200D}\u{20E3}]/gu, '').replace(/[=:]+$/, '').replace(/\s+/g, ' ').trim();
+  const toPeriod = (m, y) => { y = +y; if (y < 100) y += 2500; if (y > 2400) y -= 543; m = +m; return m >= 1 && m <= 12 && y > 1990 && y < 2200 ? `${y}-${String(m).padStart(2, '0')}` : ''; };
+  const DATE = /(\d{1,2})\s*[-\/.]\s*(\d{1,2})\s*[-\/.]\s*(\d{2,4})/u;
+  const r = { share: { name: '', payment_channel: '', due_day: 0, round_no: 0, round_period: '', late_fee: 0, late_time: '', host_note: '', conditions: '' }, post: { principal: 0, interest: 0, payout: 0 }, hands: [], warnings: [] };
+  const cond = [];
+  String(text || '').replace(/\r/g, '').split('\n').forEach((raw, i) => {
+    const line = raw.trim(); if (!line) return;
+    const hm = /^(\d{1,3})\s*[.)]\s*(.*)$/u.exec(line);
+    if (hm && !DATE.test(line.slice(0, 10).replace(/^\d{1,3}\s*[.)]/, 'x'))) {
+      const no = +hm[1], rest = hm[2];
+      const name = strip((/^(.*?)(?=❌|✅|🟰|🔥|$)/u.exec(rest) || ['', rest])[1]);
+      if (/🔥/u.test(rest) || (/^ท้าว/.test(name) && no === 1)) { r.share.host_note = rest.trim(); return; }
+      const h = { hand_no: no, name, bid: null, total: null, paid: (rest.match(/✅/gu) || []).length, line: i + 1 };
+      const bm = /❌\s*([\d,]+)\s*(?:฿|บาท)?/u.exec(rest);
+      if (bm) {
+        const dm = DATE.exec(rest.slice(bm.index + bm[0].length));
+        h.bid = { interest: num(bm[1]), period: dm ? toPeriod(dm[2], dm[3]) : '', date: dm ? dm[0].replace(/\s/g, '') : '' };
+        if (!h.bid.period) r.warnings.push(`มือที่ ${no} (${name}): ไม่พบวันที่รับเงิน`);
+      } else if (/❌/u.test(rest)) r.warnings.push(`มือที่ ${no} (${name}): มี ❌ แต่ไม่พบยอดดอก`);
+      const tm = /🟰\s*([\d,]+)/u.exec(rest); if (tm) h.total = num(tm[1]);
+      if (!name) r.warnings.push(`มือที่ ${no}: ไม่พบชื่อ`);
+      r.hands.push(h); return;
+    }
+    let m;
+    if (!r.share.name) { r.share.name = strip(line) || 'วงแชร์ใหม่'; return; }
+    if ((m = /^[^\p{L}\p{N}]*โอน\s*[:：]?\s*(.+)$/u.exec(line))) { r.share.payment_channel = strip(m[1]); return; }
+    if ((m = /ทุก\s*วันที่\s*(\d{1,2})/u.exec(line)) && !/งวด/.test(line)) { r.share.due_day = +m[1]; return; }
+    if ((m = /ต้นทั้งหมด\s*([\d,]+)/u.exec(line))) { r.post.principal = num(m[1]); return; }
+    if ((m = /งวดที่\s*(\d+)/u.exec(line))) {
+      r.share.round_no = +m[1];
+      const dm = DATE.exec(line.slice(m.index + m[0].length));
+      if (dm) { r.share.round_period = toPeriod(dm[2], dm[3]); if (!r.share.due_day) r.share.due_day = +dm[1]; }
+      return;
+    }
+    if ((m = /^[^\p{L}]*ดอก\s*[=:]\s*([\d,]+)/u.exec(line))) { r.post.interest = num(m[1]); return; }
+    if ((m = /ยอดรับ\s*[=:]\s*([\d,]+)/u.exec(line))) { r.post.payout = num(m[1]); return; }
+    if ((m = /ปรับ\s*([\d,]+)/u.exec(line))) { r.share.late_fee = num(m[1]); const tm = /(\d{1,2})\s*[.:]\s*(\d{2})\s*น/u.exec(line); if (tm) r.share.late_time = `${tm[1].padStart(2, '0')}:${tm[2]}`; }
+    cond.push(line);
+  });
+  r.share.conditions = cond.join('\n');
+  const paying = r.hands.length;
+  r.share.amount_per_hand = paying && r.post.principal && r.post.principal % paying === 0 ? r.post.principal / paying : 0;
+  if (!r.share.due_day) r.share.due_day = 1;
+  if (!r.share.late_time && r.share.late_fee) r.share.late_time = '20:00';
+  const seen = {};
+  r.hands.forEach(h => { if (seen[h.hand_no]) r.warnings.push(`หมายเลขมือซ้ำ: ${h.hand_no}`); seen[h.hand_no] = 1; });
+  return r;
+}
+/** ตรวจยอดที่คำนวณได้เทียบกับตัวเลขในโพสต์ */
+function postChecks(r, amount, roundPeriod) {
+  const out = [], byName = {}, order = [];
+  r.hands.forEach(h => { if (!byName[h.name]) { byName[h.name] = []; order.push(h.name); } byName[h.name].push(h); });
+  const bidI = h => h.bid && h.bid.period && h.bid.period < roundPeriod ? h.bid.interest : 0;
+  const principal = r.hands.length * amount, interest = r.hands.reduce((t, h) => t + bidI(h), 0), payout = principal + interest;
+  const cmp = (label, mine, theirs) => out.push({ label, ok: !theirs || Math.abs(mine - theirs) < 0.01, detail: theirs ? `คำนวณได้ ${money(mine)} · ในโพสต์ ${money(theirs)}` : `คำนวณได้ ${money(mine)} (โพสต์ไม่ได้ระบุ)` });
+  cmp('ต้นทั้งหมด', principal, r.post.principal); cmp('ดอกรวม', interest, r.post.interest); cmp('ยอดรับ', payout, r.post.payout);
+  const members = order.map(nm => { const list = byName[nm], total = list.length * amount + list.reduce((t, h) => t + bidI(h), 0), post = list.map(h => h.total).filter(x => x != null).pop(); return { name: nm, hands: list.length, total, post: post == null ? null : post, ok: post == null || Math.abs(post - total) < 0.01 }; });
+  const bad = members.filter(m => !m.ok);
+  out.push({ label: `ยอดรายคน (🟰) ${members.length} คน`, ok: !bad.length, detail: bad.length ? bad.map(m => `${m.name}: คำนวณได้ ${money(m.total)} แต่โพสต์ ${money(m.post)}`).join(' · ') : 'ตรงกับโพสต์ทุกคน' });
+  const nos = r.hands.map(h => h.hand_no).sort((a, b) => a - b), gaps = [];
+  for (let n = r.share.host_note ? 2 : 1; n <= (nos[nos.length - 1] || 0); n++) if (!nos.includes(n)) gaps.push(n);
+  out.push({ label: `หมายเลขมือ ${r.hands.length} มือ${r.share.host_note ? ' (+ มือท้าว)' : ''}`, ok: !gaps.length, detail: gaps.length ? 'ไม่พบมือที่ ' + gaps.join(', ') : 'ครบและไม่ซ้ำ' });
+  const months = {}; r.hands.forEach(h => { if (h.bid && h.bid.period) (months[h.bid.period] = months[h.bid.period] || []).push(h.hand_no); });
+  Object.entries(months).filter(([, v]) => v.length > 1).forEach(([p, v]) => out.push({ label: `เดือน ${fmtPeriod(p, true)} มีผู้รับ ${v.length} มือ`, ok: true, info: true, detail: 'มือที่ ' + v.join(', ') }));
+  return { checks: out, members, principal, interest, payout };
+}
+/*/POSTPARSE*/
+async function sharePostModal() {
+  const st = { text: '', r: null };
+  const m = modal({ title: `${ic('msg')} สร้างวงแชร์ดอกจากโพสต์ LINE`, size: 'xl', body: '<div id="spBody"></div><div class="form-err"></div>', footer: '<div id="spFoot" class="row" style="width:100%;justify-content:flex-end;gap:8px"></div>' });
+  const $m = q => $(q, m.el);
+  function step1() {
+    errBox('', m.el);
+    $m('#spBody').innerHTML = `<div class="alert info small">${ic('help')}<div>คัดลอกโพสต์ของวงจาก LINE มาวางทั้งหมด ระบบจะแยก <b>ชื่อวง ช่องทางโอน วันชำระ งวดปัจจุบัน และรายการมือ</b> ให้อัตโนมัติ<br>รูปแบบมือ: <b>เลขมือ. ชื่อ</b> · <b>❌ดอก฿ วว-ดด-ปป</b> = รับเงินแล้ว · <b>🟰ยอด</b> = ยอดที่ต้องจ่ายของคนนั้น · <b>✅</b> = จ่ายงวดนี้แล้ว (✅✅ = จ่ายงวดถัดไปด้วย) · มือที่มี 🔥 = มือท้าว</div></div>
+      <textarea class="input allow-copy" id="spText" spellcheck="false" style="min-height:340px;font-size:15px" placeholder="วงปรุ✨&#10;โอน:กสิกร 115-1-17070-2&#10;📆ทุกวันที่ 1 ของเดือน📆&#10;ต้นทั้งหมด 20,500฿&#10;✅งวดที่ 22📅01/1/70&#10;🌸ดอก = 4120฿🌸&#10;👉ยอดรับ = 24620&#10;1.ท้าว🔥 01/02/68&#10;2. เจ๊วิ&#10;3. เจ๊วิ🟰1000&#10;4. เปรี้ยวงิ้ว❌120฿ 01-04-68✅">${esc(st.text)}</textarea>`;
+    $m('#spFoot').innerHTML = `<button class="btn" data-close>ยกเลิก</button><button class="btn primary" id="spParse">แยกข้อมูลและตรวจยอด →</button>`;
+    $m('#spParse').onclick = () => {
+      st.text = $m('#spText').value; st.r = parseSharePost(st.text);
+      if (!st.r.hands.length) return errBox('ไม่พบรายการมือในโพสต์ (บรรทัดต้องขึ้นต้นด้วยเลขมือ เช่น "2. เจ๊วิ")', m.el);
+      step2();
+    };
+  }
+  function step2() {
+    errBox('', m.el);
+    const r = st.r, sh = r.share;
+    $m('#spBody').innerHTML = `<form id="spForm" autocomplete="off"><div class="grid3">
+        <div class="field"><label>ชื่อวงแชร์</label><input class="input" name="name" value="${esc(sh.name)}" maxlength="120"></div>
+        <div class="field"><label>เงินต้นต่อมือ (บาท)</label><input class="input num" name="amount_per_hand" type="number" min="1" step="0.01" value="${sh.amount_per_hand || ''}"></div>
+        <div class="field"><label>ชำระทุกวันที่</label><input class="input num" name="due_day" type="number" min="1" max="31" value="${sh.due_day}"></div>
+        <div class="field"><label>งวดปัจจุบัน (งวดที่)</label><input class="input num" name="round_no" type="number" min="1" value="${sh.round_no || ''}"></div>
+        <div class="field"><label>เดือนของงวดปัจจุบัน</label><input class="input" name="round_period" type="month" value="${esc(sh.round_period || bkkPeriod())}"></div>
+        <div class="field"><label>จำนวนงวดทั้งหมด</label><input class="input num" name="total_rounds" type="number" min="1" value=""></div>
+        <div class="field"><label>ค่าปรับเมื่อส่งช้า (บาท)</label><input class="input num" name="late_fee" type="number" min="0" value="${sh.late_fee || ''}" placeholder="0 = ไม่มี"></div>
+        <div class="field"><label>ต้องส่งยอดก่อนเวลา</label><input class="input" name="late_time" type="time" value="${esc(sh.late_time || '20:00')}"></div>
+        <div class="field"><label>มือท้าว (บรรทัดแรก ไม่ต้องจ่ายรายงวด)</label><input class="input" name="host_note" value="${esc(sh.host_note)}" maxlength="300"></div></div>
+        <div class="grid2"><div class="field"><label>ช่องทางการโอน</label><input class="input allow-copy" name="payment_channel" value="${esc(sh.payment_channel)}" maxlength="500"></div>
+        <div class="field"><label>กติกา / หมายเหตุ (แสดงให้สมาชิกเห็น)</label><textarea class="input" name="conditions" maxlength="2000" style="min-height:44px">${esc(sh.conditions)}</textarea></div></div></form>
+      <div id="spChecks"></div><div id="spHands" class="mt"></div>`;
+    const form = $m('#spForm');
+    const live = r.hands.filter(h => !h.bid).length;
+    const recalc = () => {
+      const amount = +form.amount_per_hand.value || 0, rp = form.round_period.value, rn = +form.round_no.value || 0;
+      if (!form.total_rounds.value || form.total_rounds.dataset.auto) { form.total_rounds.value = rn ? rn - 1 + live : ''; form.total_rounds.dataset.auto = '1'; }
+      const c = postChecks(r, amount, rp); st.c = c;
+      const start = rn && rp ? periodAdd(rp, -(rn - 1)) : '';
+      $m('#spChecks').innerHTML = `<div class="card" style="box-shadow:none;border:1.5px solid var(--lb-2)"><h3 style="margin:0 0 6px;color:var(--navy)">${ic('check')} ตรวจยอดเทียบกับโพสต์</h3>
+        ${c.checks.map(x => `<div class="chk"><b class="${x.ok ? 'y' : 'n'}">${x.info ? 'ℹ️' : x.ok ? '✓' : '✗'}</b><div><b>${esc(x.label)}</b> — <span class="${x.ok ? 'muted' : ''}" style="${x.ok ? '' : 'color:var(--red)'}">${esc(x.detail)}</span></div></div>`).join('')}
+        ${r.warnings.map(w => `<div class="chk"><b class="n">!</b><div style="color:var(--orange)">${esc(w)}</div></div>`).join('')}
+        <div class="small muted mt-s">มือทั้งหมด ${r.hands.length} มือ · รับแล้ว ${r.hands.length - live} มือ · รอรับ ${live} มือ · สมาชิก ${c.members.length} คน${start ? ` · ระบบจะนับงวดที่ 1 = ${fmtPeriod(start, true)} และเริ่มติดตามการชำระตั้งแต่งวดที่ ${rn} (${fmtPeriod(rp, true)})` : ''}</div></div>`;
+      const p = { round_no: rn, period: rp, principal: c.principal, interest: c.interest, payout: c.payout, host_note: form.host_note.value, hands: r.hands.map((h, i) => { const last = !r.hands.slice(i + 1).some(x => x.name === h.name); const mm = c.members.find(x => x.name === h.name); return { hand_no: h.hand_no, name: h.name, bid: h.bid && h.bid.period ? { interest: h.bid.interest, period: h.bid.period } : null, total: last ? mm.total : null, paid: h.paid }; }) };
+      $m('#spHands').innerHTML = `<h3 style="color:var(--navy);margin:0 0 8px">รายการมือที่จะบันทึก</h3>${handsHTML(p)}`;
+    };
+    form.oninput = e => { if (e.target.name === 'total_rounds') delete form.total_rounds.dataset.auto; recalc(); };
+    recalc();
+    $m('#spFoot').innerHTML = `<button class="btn" id="spBack">← แก้ข้อความ</button><div class="grow"></div><button class="btn primary" id="spGo">${ic('check')} สร้างวงแชร์และบันทึกข้อมูล</button>`;
+    $m('#spBack').onclick = step1;
+    $m('#spGo').onclick = e => withBtn(e.currentTarget, async () => {
+      errBox('', m.el);
+      const v = formValues(form);
+      if (!v.name) return errBox('กรุณาระบุชื่อวงแชร์', m.el);
+      if (!(+v.amount_per_hand > 0)) return errBox('กรุณาระบุเงินต้นต่อมือ', m.el);
+      if (!(+v.round_no > 0) || !v.round_period) return errBox('กรุณาระบุงวดปัจจุบันและเดือนของงวด', m.el);
+      if (r.hands.some(h => h.bid && !h.bid.period)) return errBox('มีมือที่ไม่พบวันที่รับเงิน — กลับไปแก้ข้อความก่อน', m.el);
+      if (st.c.checks.some(x => !x.ok) && !(await confirmBox({ title: 'ยอดไม่ตรงกับโพสต์', message: 'มียอดที่คำนวณได้ไม่ตรงกับตัวเลขในโพสต์ (ดูรายการ ✗) ต้องการสร้างวงต่อหรือไม่?', okText: 'สร้างต่อ' }))) return;
+      try {
+        const res = await API.call('importSharePost', { share: v, hands: r.hands.map(h => ({ hand_no: h.hand_no, name: h.name, bid: h.bid ? { interest: h.bid.interest, period: h.bid.period } : null, paid: h.paid })) }, { timeout: 120000 });
+        S.lookups = null;
+        $m('#spBody').innerHTML = `<div class="alert ok">${ic('checkc')}<div><b>สร้างวง “${esc(v.name)}” เรียบร้อย</b><br>สมาชิก ${res.members} คน (ใหม่ ${res.new_members} · มีอยู่แล้ว ${res.reused_members}) · ${res.hands} มือ · มือที่รับแล้ว ${res.bids} มือ · บันทึกการชำระ (✅) ${res.payments} รายการ<br>งวดที่ ${res.round_no} (${fmtPeriod(res.period)}): ต้น ${baht(res.principal)} · ดอก ${baht(res.interest)} · ยอดรับ <b>${baht(res.payout)}</b></div></div><div class="small muted">บันทึกประวัติทุกรายการใน Audit Log แล้ว · ใส่เบอร์โทร/LINE ของสมาชิกได้ภายหลังที่เมนูสมาชิก</div>`;
+        $m('#spFoot').innerHTML = `<button class="btn" data-close>ปิด</button><a class="btn primary" href="#/share?id=${esc(res.share_id)}" data-close>ไปที่วง ${esc(v.name)}</a>`;
+        refreshPage(true);
+      } catch (err) { errBox(err.message, m.el); }
+    });
+  }
+  step1();
+}
+function bidModal(s, p, after) {
+  const live = p.hands.filter(h => !h.bid);
+  if (!live.length) return toast('ทุกมือรับเงินแล้ว', 'err');
+  formModal({
+    title: 'บันทึกผู้รับเงิน (เปียแชร์)', okText: 'บันทึกผู้รับเงิน',
+    body: `<div class="field"><label>มือที่รับเงิน</label><select class="input" name="hand_no">${live.map(h => opt(h.hand_no, `มือที่ ${h.hand_no} · ${h.name}`)).join('')}</select></div>
+      <div class="grid2"><div class="field"><label>งวดที่รับ (เดือน)</label><input class="input" type="month" name="period" value="${esc(p.period)}"></div>
+      <div class="field"><label>ดอกที่เปีย (บาท ต่องวด)</label><input class="input num" type="number" name="interest" min="0" step="1" placeholder="เช่น 200"></div></div>
+      <div class="field"><label>หมายเหตุ</label><input class="input" name="note" maxlength="300"></div>
+      <div class="alert info small" id="bidCalc"></div>`,
+    async submit(v, m) {
+      if (v.interest === '') throw new Error('กรุณาระบุดอก');
+      const r = await API.call('recordBid', { share_id: s.share_id, hand_no: +v.hand_no, period: v.period, interest: +v.interest, note: v.note });
+      m.close(); toast(`บันทึกผู้รับเงินแล้ว · ยอดรับ ${baht(r.payout)}`); after && after();
+    },
+    onOpen(m, form) {
+      const calc = () => { const sameRound = form.period.value === p.period; $('#bidCalc', m.el).innerHTML = `${ic('wallet')}<div>${sameRound ? `ยอดรับงวดนี้ <b>${baht(p.payout)}</b> (ต้น ${baht(p.principal)} + ดอก ${baht(p.interest)})<br>` : ''}ตั้งแต่งวดถัดไป มือนี้จ่าย ต้น ${baht(s.amount_per_hand)} + ดอก ${baht(+form.interest.value || 0)} = <b>${baht(s.amount_per_hand + (+form.interest.value || 0))}</b> ต่องวด</div>`; };
+      form.oninput = calc; calc();
+    }
+  });
+}
 PAGES.overview = {
   title: 'แดชบอร์ดสรุปวง', sec: 'view',
   async render(el, ctx) {
@@ -2318,8 +2738,9 @@ PAGES.overview = {
           const tp = s.this_period, total = tp.paid_members + tp.unpaid_members, pct = total ? Math.round(tp.paid_members / total * 100) : 0;
           return `<div class="card share-card"><div class="top"><div><h3>${esc(s.name)}</h3><div class="small muted">${fmtPeriod(s.start_period, true)} – ${fmtPeriod(s.end_period, true)}</div></div>${chip(s.status, SHSTATUS)}</div>
             <div class="kv"><div><span>สมาชิก</span><b>${s.member_count} คน · ${s.hands_used} มือ</b></div>${money_on ? `<div><span>เงินต่อมือ</span><b>${baht(s.amount_per_hand)}</b></div>` : `<div><span>ชำระทุกวันที่</span><b>${s.due_day}</b></div>`}
-              <div><span>รอบปัจจุบัน</span><b>${s.current_round}/${s.total_rounds}</b></div><div><span>ครบกำหนดรอบนี้</span><b>${fmtDate(tp.due_date)}</b></div></div>
-            <div class="row between small"><span>เดือนนี้ชำระแล้ว <b>${tp.paid_members}/${total}</b> คน</span><span class="muted">${pct}%</span></div>
+              <div><span>รอบปัจจุบัน</span><b>${s.current_round}/${s.total_rounds}</b></div><div><span>ครบกำหนดรอบนี้</span><b>${fmtDate(tp.due_date)}</b></div>
+              ${s.share_type === 'interest' && money_on ? `<div><span>ยอดรับงวดนี้</span><b style="color:var(--pink-3)">${baht(s.payout_now)}</b></div><div><span>รอรับ / รับแล้ว</span><b>${s.live_hands} / ${s.dead_hands} มือ</b></div>` : ''}</div>
+            <div class="row between small"><span>งวดนี้ชำระแล้ว <b>${tp.paid_members}/${total}</b> คน</span><span class="muted">${pct}%</span></div>
             <div class="progress mt-s"><i style="width:${pct}%;background:var(--green)"></i></div>
             ${s.overdue_members ? `<div class="small mt-s" style="color:var(--orange)">${ic('alert')} มีสมาชิกเกินกำหนด ${s.overdue_members} คน</div>` : ''}
             ${s.payment_channel ? `<div class="alert info small mt allow-copy" style="margin-bottom:0">${ic('wallet')}<div><b>ช่องทางชำระ:</b> ${esc(s.payment_channel)}</div></div>` : ''}
@@ -2353,16 +2774,17 @@ PAGES.status = {
     if (!f.share) { el.innerHTML = `<div class="card">${emptyHTML('ยังไม่มีวงแชร์ที่เปิดแสดง', 'layers')}</div>`; return; }
     const d = await API.call('shareStatus', { share_id: f.share });
     if (!ctx.alive()) return;
-    const s = d.share, cur = d.period, rounds = Math.max(0, ...d.dues.map(x => x.round_no)), money_on = !d.display || d.display.show_amounts;
-    const curRows = d.dues.filter(x => x.period === cur), byMember = id => curRows.find(x => x.member_id === id);
+    const s = d.share, cur = s.open_period || d.period, rounds = Math.max(0, ...d.dues.map(x => x.round_no)), money_on = !d.display || d.display.show_amounts;
+    const curRows = d.dues.filter(x => x.current), byMember = id => curRows.find(x => x.member_id === id);
     const members = d.members.filter(m => matchQ(f.q, m.name));
     const paidN = curRows.filter(x => x.status === 'paid').length;
     el.innerHTML = `<div class="toolbar"><select class="input" data-f="share" style="min-width:240px" aria-label="เลือกวงแชร์">${ov.shares.map(x => opt(x.share_id, x.name, f.share)).join('')}</select>${searchBox(f.q, 'ค้นหาชื่อสมาชิก')}</div>
       <div class="stats">${statCard('รอบปัจจุบัน', `${s.current_round}/${s.total_rounds}`, 'calendar', '', fmtPeriod(cur))}
-        ${statCard('ครบกำหนดรอบนี้', fmtDate(curRows[0] ? curRows[0].due_date : ''), 'clock', 'orange', 'ชำระทุกวันที่ ' + s.due_day)}
+        ${statCard('ครบกำหนดรอบนี้', fmtDate(curRows[0] ? curRows[0].due_date : ''), 'clock', 'orange', 'ชำระทุกวันที่ ' + s.due_day + (s.late_fee ? ` ก่อน ${s.late_time} น.` : ''))}
         ${statCard('ชำระแล้ว (รอบนี้)', `${paidN}/${curRows.length} คน`, 'checkc', 'green')}
         ${statCard('ยังไม่ชำระ (รอบนี้)', `${curRows.length - paidN} คน`, 'alert', curRows.length - paidN ? 'red' : 'green')}</div>
-      ${s.payment_channel || s.conditions ? `<div class="alert info small mt allow-copy">${ic('wallet')}<div>${s.payment_channel ? `<b>ช่องทางการชำระเงิน:</b> ${esc(s.payment_channel)}` : ''}${s.conditions ? `${s.payment_channel ? '<br>' : ''}<b>เงื่อนไข:</b> ${esc(s.conditions)}` : ''}</div></div>` : ''}
+      ${s.payment_channel || s.conditions ? `<div class="alert info small mt allow-copy">${ic('wallet')}<div>${s.payment_channel ? `<b>ช่องทางการชำระเงิน:</b> ${esc(s.payment_channel)}` : ''}${s.conditions ? `${s.payment_channel ? '<br>' : ''}<b>เงื่อนไข:</b> <span style="white-space:pre-line">${esc(s.conditions)}</span>` : ''}</div></div>` : ''}
+      ${d.post ? `<div class="card mt"><div class="card-head"><h2>${esc(s.name)} · งวดที่ ${d.post.round_no}</h2><span class="small muted">ครบกำหนด ${fmtDate(d.post.due_date)}</span></div>${money_on ? postSumHTML(d.post, s) : ''}${handsHTML(d.post, money_on)}</div>` : ''}
       <div class="card mt"><div class="card-head"><h2>สถานะรอบ ${fmtPeriod(cur)}</h2><span class="small muted">${esc(s.name)}</span></div>
       ${curRows.length ? tableHTML([
         { h: 'ลำดับ', v: (m, i) => i + 1, cls: 'center' },
@@ -2379,7 +2801,8 @@ PAGES.status = {
 };
 function matrixHTML(members, dues, s, rounds) {
   if (!rounds) return emptyHTML('ยังไม่ถึงรอบการชำระแรก', 'calendar');
-  const cols = Array.from({ length: rounds }, (_, i) => i + 1);
+  const first = Math.max(1, Math.min(...dues.map(x => x.round_no), s.track_round || 1));
+  const cols = Array.from({ length: rounds - first + 1 }, (_, i) => i + first);
   return `<div class="table-wrap"><table class="t matrix"><thead><tr><th>สมาชิก</th>${cols.map(r => `<th>รอบ ${r}<div class="tiny muted">${fmtPeriod(periodAdd(s.start_period, r - 1), true)}</div></th>`).join('')}</tr></thead><tbody>
     ${members.map(m => `<tr><td><b>${esc(m.name)}</b><div class="tiny muted">${m.hands} มือ</div></td>${cols.map(r => { const x = dues.find(q => q.member_id === m.member_id && q.round_no === r); return `<td>${x ? `<span class="cell ${x.status}" title="${esc(STATUS[x.status])}${x.due !== undefined ? ` · ชำระ ${money(x.paid)}/${money(x.due)}` : ''}${x.last_paid_at ? ' · ' + fmtDT(x.last_paid_at) : ''}">${x.status === 'paid' ? '✓ ' + fmtDate(x.last_paid_at).replace(/ \d{4}$/, '') : x.status === 'partial' && x.due !== undefined ? money(x.paid) + '/' + money(x.due) : STATUS[x.status]}</span>` : '-'}</td>`; }).join('')}</tr>`).join('')}
     </tbody></table></div><div class="legend mt-s"><span>${chip('paid')}</span><span>${chip('unpaid')}</span><span>${chip('overdue')}</span><span>${chip('partial')}</span></div>`;
@@ -2479,11 +2902,12 @@ PAGES.shares = {
     if (!ctx.alive()) return;
     const rows = list.filter(s => (!f.status || s.status === f.status) && matchQ(f.q, s.name));
     el.innerHTML = `<div class="toolbar">${searchBox(f.q, 'ค้นหาชื่อวงแชร์')}<select class="input" data-f="status">${opt('', 'ทุกสถานะ', f.status)}${Object.entries(SHSTATUS).map(([k, v]) => opt(k, v, f.status)).join('')}</select>
-      <button class="btn primary" data-act="add">${ic('plus')} สร้างวงแชร์ใหม่</button></div>
+      <button class="btn" data-act="post">${ic('msg')} สร้างวงจากโพสต์ LINE</button><button class="btn primary" data-act="add">${ic('plus')} สร้างวงแชร์ใหม่</button></div>
       <div class="share-grid">${rows.map(s => `<div class="card share-card">
         <div class="top"><div style="min-width:0"><h3>${esc(s.name)}</h3><div class="small muted">${fmtPeriod(s.start_period, true)} – ${fmtPeriod(s.end_period, true)}</div></div>${chip(s.status, SHSTATUS)}</div>
+        ${s.share_type === 'interest' ? `<div class="tag" style="background:var(--pink);color:var(--pink-3)">แชร์ดอก · รับแล้ว ${s.dead_hands} มือ · รอรับ ${s.live_hands} มือ</div>` : ''}
         <div class="kv"><div><span>สมาชิก</span><b>${s.member_count}/${s.member_limit} คน</b></div><div><span>จำนวนมือ</span><b>${s.hands_used}/${s.total_hands} มือ</b></div>
-          <div><span>เงินต่อมือ</span><b class="num">${baht(s.amount_per_hand)}</b></div><div><span>ยอดรวมต่อรอบ</span><b class="num">${baht(s.monthly_total)}</b></div>
+          <div><span>${s.share_type === 'interest' ? 'เงินต้นต่อมือ' : 'เงินต่อมือ'}</span><b class="num">${baht(s.amount_per_hand)}</b></div><div><span>${s.share_type === 'interest' ? 'ยอดรับงวดนี้' : 'ยอดรวมต่อรอบ'}</span><b class="num">${baht(s.share_type === 'interest' ? s.payout_now : s.monthly_total)}</b></div>
           <div><span>วันชำระ</span><b>ทุกวันที่ ${s.due_day}</b></div><div><span>เก็บได้ / ควรได้</span><b class="num">${money(s.collected)} / ${money(s.expected_to_date)}</b></div></div>
         <div class="row between small"><span>รอบที่ ${s.current_round}/${s.total_rounds}</span><span style="color:${s.outstanding_to_date ? 'var(--red)' : 'var(--green)'}">ค้าง ${baht(s.outstanding_to_date)}</span></div>
         <div class="progress mt-s"><i style="width:${Math.min(100, s.current_round / s.total_rounds * 100)}%"></i></div>
@@ -2493,6 +2917,7 @@ PAGES.shares = {
     el.onclick = e => {
       const b = e.target.closest('[data-act]'); if (!b) return;
       if (b.dataset.act === 'add') shareForm(null);
+      if (b.dataset.act === 'post') sharePostModal();
       if (b.dataset.act === 'edit') shareForm(list.find(s => s.share_id === b.dataset.id));
       shareStatusAction(b, list);
     };
@@ -2516,7 +2941,7 @@ async function shareStatusAction(b, list) {
 }
 function shareForm(s) {
   const isNew = !s;
-  s = s || { name: '', member_limit: 10, total_hands: 10, amount_per_hand: 1000, due_day: 5, start_period: bkkPeriod(), total_rounds: 10, payment_channel: '', conditions: '' };
+  s = s || { name: '', member_limit: 10, total_hands: 10, amount_per_hand: 1000, due_day: 5, start_period: bkkPeriod(), total_rounds: 10, payment_channel: '', conditions: '', share_type: 'fixed', late_fee: 0, late_time: '20:00', track_from: '', host_note: '' };
   formModal({
     title: isNew ? 'สร้างวงแชร์ใหม่' : 'แก้ไขรายละเอียดวงแชร์', size: 'lg', okText: isNew ? 'สร้างวงแชร์' : 'บันทึกการแก้ไข',
     body: `<div class="field"><label>ชื่อวงแชร์</label><input class="input" name="name" value="${esc(s.name)}" maxlength="120" placeholder="เช่น วงแชร์ A"></div>
@@ -2527,9 +2952,14 @@ function shareForm(s) {
       <div class="field"><label>จำนวนรอบทั้งหมด</label><input class="input num" name="total_rounds" type="number" min="1" value="${s.total_rounds}"></div>
       <div class="field"><label>วันชำระเงินในแต่ละเดือน</label><select class="input" name="due_day">${Array.from({ length: 31 }, (_, i) => opt(i + 1, 'วันที่ ' + (i + 1), s.due_day)).join('')}</select><div class="hint">ถ้าเดือนนั้นไม่มีวันที่ดังกล่าว ใช้วันสุดท้ายของเดือน</div></div>
       <div class="field"><label>เดือนเริ่มต้น</label><select class="input" name="start_period">${periodOptions(s.start_period, -36, 24)}</select></div></div>
+      <div class="grid3"><div class="field"><label>ประเภทวง</label><select class="input" name="share_type">${opt('fixed', 'จ่ายเท่ากันทุกมือ', s.share_type)}${opt('interest', 'แชร์ดอก (มือที่รับแล้วจ่ายต้น + ดอก)', s.share_type)}</select></div>
+      <div class="field"><label>ค่าปรับเมื่อส่งช้า (บาท/งวด)</label><input class="input num" name="late_fee" type="number" min="0" value="${s.late_fee || ''}" placeholder="0 = ไม่มี"></div>
+      <div class="field"><label>ต้องส่งยอดก่อนเวลา (วันครบกำหนด)</label><input class="input" name="late_time" type="time" value="${esc(s.late_time || '20:00')}"></div>
+      <div class="field"><label>เริ่มติดตามการชำระตั้งแต่เดือน <span class="muted">(ไม่บังคับ)</span></label><input class="input" name="track_from" type="month" value="${esc(s.track_from || '')}"><div class="hint">สำหรับวงที่เล่นมาก่อนใช้ระบบ งวดก่อนหน้านี้ถือว่าจ่ายครบแล้ว</div></div>
+      <div class="field" style="grid-column:span 2"><label>มือท้าว <span class="muted">(แสดงเป็นมือที่ 1 ในโพสต์ ไม่ต้องจ่ายรายงวด)</span></label><input class="input" name="host_note" value="${esc(s.host_note || '')}" maxlength="300" placeholder="เช่น ท้าว🔥 01/02/68 คืนจบวง"></div></div>
       <div id="shareCalc" class="alert info"></div>
       <div class="field"><label>ช่องทางการชำระเงิน (แสดงให้สมาชิกเห็น)</label><textarea class="input" name="payment_channel" maxlength="500" placeholder="เช่น ธนาคาร… เลขที่บัญชี… ชื่อบัญชี… / พร้อมเพย์…">${esc(s.payment_channel)}</textarea></div>
-      <div class="field"><label>เงื่อนไขและหมายเหตุเพิ่มเติม</label><textarea class="input" name="conditions" maxlength="2000" placeholder="กติกาของวง (ระบบไม่คำนวณดอกเบี้ย/ค่าปรับ/การประมูลอัตโนมัติ)">${esc(s.conditions)}</textarea></div>
+      <div class="field"><label>เงื่อนไขและหมายเหตุเพิ่มเติม</label><textarea class="input" name="conditions" maxlength="2000" placeholder="กติกาของวง เช่น ดอกขั้นต่ำ / เวลาส่งยอด">${esc(s.conditions)}</textarea></div>
       ${isNew ? '' : `<div class="field"><label>เหตุผลการแก้ไข <span class="muted">(จำเป็นถ้าแก้ยอดเงิน วันชำระ เดือนเริ่ม หรือจำนวนรอบ ของวงที่มีการชำระแล้ว)</span></label><input class="input" name="reason" maxlength="300"></div>`}`,
     async submit(v, m) {
       if (!v.name) throw new Error('กรุณาระบุชื่อวงแชร์');
@@ -2553,22 +2983,31 @@ PAGES.share = {
     if (!ctx.params.id) { goto('shares'); return; }
     const d = await API.call('getShare', { share_id: ctx.params.id });
     if (!ctx.alive()) return;
-    const s = d.share, f = filt('share', { tab: 'members' }), canEdit = s.status !== 'closed';
+    const s = d.share, f = filt('share', { tab: 'members' }), canEdit = s.status !== 'closed', isInt = s.share_type === 'interest';
+    if (!isInt && f.tab === 'post') f.tab = 'members';
     $('#pageTitle').textContent = s.name;
     const rounds = Math.max(0, ...d.dues.map(x => x.round_no));
     el.innerHTML = `<div class="row mb"><a class="btn sm" href="#/shares">${ic('back')} กลับ</a><div class="grow"></div>${canEdit ? `<button class="btn sm" data-act="edit">${ic('edit')} แก้ไขวงแชร์</button>` : ''}${shareStatusButtons(s)}<a class="btn sm" href="#/status?share=${esc(s.share_id)}">${ic('eye')} ดูหน้าสมาชิก</a></div>
-      <div class="card"><div class="card-head"><div><h2 style="margin:0">${esc(s.name)}</h2><div class="small muted">รหัสวง ${esc(s.share_id)}</div></div>${chip(s.status, SHSTATUS)}</div>
+      <div class="card"><div class="card-head"><div><h2 style="margin:0">${esc(s.name)}</h2><div class="small muted">รหัสวง ${esc(s.share_id)}${isInt ? ' · แชร์ดอก' : ''}${s.track_from ? ` · ติดตามการชำระตั้งแต่งวดที่ ${s.track_round} (${fmtPeriod(s.track_from, true)})` : ''}</div></div>${chip(s.status, SHSTATUS)}</div>
+        ${isInt && d.post ? postSumHTML(d.post, s) : ''}
         <div class="info-grid"><div><span>จำนวนสมาชิก</span><b>${s.member_count}/${s.member_limit} คน</b></div><div><span>จำนวนมือ</span><b>${s.hands_used}/${s.total_hands} มือ</b></div><div><span>เงินต่อมือ</span><b>${baht(s.amount_per_hand)}</b></div><div><span>ยอดเก็บต่อรอบ (ตามมือที่มีสมาชิก)</span><b>${baht(s.monthly_expected)}</b></div>
           <div><span>วันชำระ</span><b>ทุกวันที่ ${s.due_day}</b></div><div><span>ระยะเวลา</span><b>${fmtPeriod(s.start_period)} – ${fmtPeriod(s.end_period)}</b></div><div><span>รอบปัจจุบัน</span><b>${s.current_round}/${s.total_rounds}</b></div><div><span>ได้รับแล้ว / ควรได้ถึงปัจจุบัน</span><b>${baht(s.collected)} / ${baht(s.expected_to_date)}</b></div></div>
         ${s.payment_channel ? `<div class="alert info small mt" style="margin-bottom:0">${ic('wallet')}<div><b>ช่องทางการชำระเงิน:</b> ${esc(s.payment_channel)}</div></div>` : ''}
-        ${s.conditions ? `<div class="small muted mt-s"><b>เงื่อนไข:</b> ${esc(s.conditions)}</div>` : ''}</div>
-      <div class="card mt"><div class="tabs">${[['members', 'สมาชิกในวง', d.members.length], ['matrix', 'ตารางการชำระรายรอบ', ''], ['history', 'ประวัติวงแชร์', d.history.length]].map(t => `<button class="tab ${f.tab === t[0] ? 'active' : ''}" data-tab="${t[0]}">${t[1]}${t[2] !== '' ? `<span class="badge">${t[2]}</span>` : ''}</button>`).join('')}</div><div id="shareTab"></div></div>`;
+        ${s.conditions ? `<div class="small muted mt-s"><b>เงื่อนไข:</b> <span style="white-space:pre-line">${esc(s.conditions)}</span></div>` : ''}</div>
+      <div class="card mt"><div class="tabs">${[...(isInt ? [['post', 'มือ / ดอก (โพสต์)', d.post.hands.length]] : []), ['members', 'สมาชิกในวง', d.members.length], ['matrix', 'ตารางการชำระรายรอบ', ''], ['history', 'ประวัติวงแชร์', d.history.length]].map(t => `<button class="tab ${f.tab === t[0] ? 'active' : ''}" data-tab="${t[0]}">${t[1]}${t[2] !== '' ? `<span class="badge">${t[2]}</span>` : ''}</button>`).join('')}</div><div id="shareTab"></div></div>`;
     const tab = $('#shareTab');
     if (f.tab === 'members') {
       tab.innerHTML = `${canEdit ? `<div class="row mb"><button class="btn primary sm" data-act="addm">${ic('plus')} เพิ่มสมาชิกเข้าวง</button><button class="btn sm" data-act="importm">${ic('upload')} นำเข้ารายชื่อเข้าวงนี้</button><span class="small muted">มือว่าง ${s.total_hands - s.hands_used} มือ · รับสมาชิกได้อีก ${s.member_limit - s.member_count} คน</span></div>` : ''}
-        ${tableHTML([{ h: 'สมาชิก', v: m => `<b>${esc(m.name)}</b><div class="tiny muted">${esc(m.phone)}</div>` }, { h: 'จำนวนมือ', v: m => m.hands + ' มือ', cls: 'center' }, { h: 'ยอดต่อรอบ', v: m => baht(m.monthly), cls: 'right num' }, { h: 'ชำระแล้วสะสม', v: m => baht(m.paid_total), cls: 'right num' }, { h: 'ค้างชำระ', v: m => `<b style="color:${m.outstanding ? 'var(--red)' : 'var(--green)'}">${baht(m.outstanding)}</b>`, cls: 'right num' }, { h: 'สถานะ', v: m => chip(m.member_status, USTATUS) },
+        ${tableHTML([{ h: 'สมาชิก', v: m => `<b>${esc(m.name)}</b><div class="tiny muted">${esc(m.phone)}</div>` }, { h: 'จำนวนมือ', v: m => m.hands + ' มือ' + (m.hand_nos ? `<div class="tiny muted">มือที่ ${esc(m.hand_nos)}</div>` : ''), cls: 'center' }, { h: 'ยอดงวดนี้', v: m => baht(m.monthly), cls: 'right num' }, { h: 'ชำระแล้วสะสม', v: m => baht(m.paid_total), cls: 'right num' }, { h: 'ค้างชำระ', v: m => `<b style="color:${m.outstanding ? 'var(--red)' : 'var(--green)'}">${baht(m.outstanding)}</b>`, cls: 'right num' }, { h: 'สถานะ', v: m => chip(m.member_status, USTATUS) },
           { h: '', v: m => `${canEdit ? `<button class="btn sm" data-act="rec" data-id="${esc(m.member_id)}" title="บันทึกการชำระ">${ic('plus')}</button> ` : ''}<button class="btn sm" data-act="mdetail" data-id="${esc(m.member_id)}" title="ประวัติ">${ic('eye')}</button>${canEdit ? ` <button class="btn sm" data-act="hands" data-id="${esc(m.membership_id)}">${ic('edit')} มือ</button> <button class="btn sm danger" data-act="removem" data-id="${esc(m.membership_id)}" title="นำออก">${ic('trash')}</button>` : ''}`, cls: 'actions' }],
           d.members, { empty: 'ยังไม่มีสมาชิกในวงนี้', foot: d.members.length ? `<tr><td>รวม ${d.members.length} คน</td><td class="center">${s.hands_used} มือ</td><td class="right">${baht(s.monthly_expected)}</td><td class="right">${baht(d.members.reduce((t, m) => t + m.paid_total, 0))}</td><td class="right">${baht(d.members.reduce((t, m) => t + m.outstanding, 0))}</td><td></td><td></td></tr>` : '' })}`;
+    } else if (f.tab === 'post' && d.post) {
+      const p = d.post, bids = d.bids;
+      tab.innerHTML = `<div class="row mb">${canEdit ? `<button class="btn primary sm" data-act="bid">${ic('plus')} บันทึกผู้รับเงิน (เปีย)</button>` : ''}<button class="btn sm" data-act="copypost">${ic('copy')} คัดลอกข้อความโพสต์ LINE</button><button class="btn sm" data-act="viewpost">${ic('eye')} ดูข้อความโพสต์</button></div>
+        ${handsHTML(p)}
+        <h3 class="mt" style="color:var(--navy)">ประวัติมือที่รับเงิน</h3>
+        ${tableHTML([{ h: 'มือที่', v: b => b.hand_no, cls: 'center' }, { h: 'ชื่อ', v: b => `<b>${esc(b.name)}</b>` }, { h: 'เดือนที่รับ', v: b => fmtPeriod(b.period, true) + (b.round_no ? ` <span class="tiny muted">(งวดที่ ${b.round_no})</span>` : ''), cls: 'nowrap' }, { h: 'ดอก', v: b => baht(b.interest), cls: 'right num' }, { h: 'ยอดรับ', v: b => b.payout ? baht(b.payout) : '-', cls: 'right num' }, { h: 'หมายเหตุ', v: b => esc(b.note || '') }, { h: 'สถานะ', v: b => b.status === 'void' ? chip('void', { void: 'ยกเลิก' }) : chip('active', { active: 'รับแล้ว' }) },
+          { h: '', v: b => canEdit && b.status !== 'void' ? `<button class="btn sm danger" data-act="voidbid" data-id="${esc(b.bid_id)}" title="ยกเลิก">${ic('trash')}</button>` : '', cls: 'actions' }], bids, { empty: 'ยังไม่มีมือที่รับเงิน' })}`;
     } else if (f.tab === 'matrix') tab.innerHTML = matrixHTML(d.members, d.dues, s, rounds);
     else tab.innerHTML = auditTable(d.history);
     el.onclick = async e => {
@@ -2581,6 +3020,14 @@ PAGES.share = {
       if (a === 'rec') recordPaymentModal({ share_id: s.share_id, member_id: b.dataset.id });
       if (a === 'addm') membershipForm(s, d.members);
       if (a === 'importm') importModal({ share_id: s.share_id });
+      if (a === 'bid') bidModal(s, d.post, () => refreshPage(true));
+      if (a === 'copypost') copyText(postText(s, d.post)).then(() => toast('คัดลอกข้อความโพสต์แล้ว นำไปวางใน LINE ได้เลย')).catch(() => toast('คัดลอกไม่สำเร็จ', 'err'));
+      if (a === 'viewpost') { const pm = modal({ title: 'ข้อความโพสต์ LINE', size: 'lg', body: `<pre class="post allow-copy">${esc(postText(s, d.post))}</pre>`, footer: `<button class="btn" data-close>ปิด</button><button class="btn primary" id="pmCopy">${ic('copy')} คัดลอก</button>` }); $('#pmCopy', pm.el).onclick = () => copyText(postText(s, d.post)).then(() => { toast('คัดลอกข้อความโพสต์แล้ว'); pm.close(); }); }
+      if (a === 'voidbid') {
+        const bd = d.bids.find(x => x.bid_id === b.dataset.id);
+        const ok = await confirmBox({ title: 'ยกเลิกรายการมือที่รับเงิน', message: `ยกเลิกมือที่ ${bd.hand_no} (${esc(bd.name)}) ที่รับเมื่อ ${fmtPeriod(bd.period)} ดอก ${baht(bd.interest)}? มือนี้จะกลับเป็น “ยังไม่รับ” (ประวัติยังเก็บไว้)`, reason: true, danger: true, okText: 'ยกเลิกรายการ' });
+        if (ok) try { await API.call('voidBid', { bid_id: bd.bid_id, reason: ok.reason }); toast('ยกเลิกรายการแล้ว'); refreshPage(true); } catch (err) { toast(err.message, 'err', 6000); }
+      }
       if (a === 'hands') membershipForm(s, d.members, d.members.find(x => x.membership_id === b.dataset.id));
       if (a === 'removem') {
         const ms = d.members.find(x => x.membership_id === b.dataset.id);
@@ -2959,7 +3406,7 @@ async function recordPaymentModal(pre = {}) {
 PAGES.payments = {
   title: 'บันทึกและตรวจสอบการชำระเงิน', sec: 'manage',
   async render(el, ctx) {
-    const f = filt('payments', { tab: 'all', share: '', period: bkkPeriod(), q: '' });
+    const f = filt('payments', { tab: 'all', share: '', period: 'open', q: '' });
     if (!ctx.silent) { if (ctx.params.tab) f.tab = ctx.params.tab; if (ctx.params.period) f.period = ctx.params.period; }
     const [d, lk] = await Promise.all([API.call('paymentBoard', { share_id: f.share, period: f.period }), lookups()]);
     if (!ctx.alive()) return;
@@ -2970,7 +3417,7 @@ PAGES.payments = {
       : duesTable(d.dues.filter(x => (f.tab === 'all' || x.status === f.tab) && matchQ(f.q, x.member_name, x.share_name, x.member_phone)).sort((a, b) => a.period === b.period ? a.member_name.localeCompare(b.member_name, 'th') : a.period < b.period ? -1 : 1));
     el.innerHTML = `<div class="toolbar">${searchBox(f.q, 'ค้นหาชื่อสมาชิก / เลขที่รายการ')}
       <select class="input" data-f="share">${opt('', 'ทุกวงแชร์', f.share)}${lk.shares.map(s => opt(s.share_id, s.name, f.share)).join('')}</select>
-      <select class="input" data-f="period">${periodOptions(f.period, -24, 2, opt('all', 'ทุกเดือน (ถึงปัจจุบัน)', f.period))}</select>
+      <select class="input" data-f="period">${periodOptions(f.period, -24, 2, opt('open', 'งวดปัจจุบันของแต่ละวง', f.period) + opt('all', 'ทุกเดือน (ถึงปัจจุบัน)', f.period))}</select>
       <button class="btn primary" data-act="record">${ic('plus')} บันทึกการชำระเงิน</button></div>
       <div class="stats mb">${statCard('ยอดที่ต้องเก็บ', baht(d.totals.due), 'calendar', '', fmtPeriod(d.period))}${statCard('ได้รับแล้ว', baht(d.totals.paid), 'checkc', 'green')}${statCard('คงค้าง', baht(d.totals.outstanding), 'wallet', 'red')}</div>
       <div class="card"><div class="tabs">${tabs.map(t => `<button class="tab ${f.tab === t[0] ? 'active' : ''}" data-tab="${t[0]}">${t[1]}<span class="badge">${t[2]}</span></button>`).join('')}</div>${body}</div>`;
@@ -3296,7 +3743,8 @@ const HELP_HTML = `
 <li><b>ค้นหาสถานะของฉัน</b> เลือกชื่อตัวเองครั้งเดียว ระบบจำไว้ในเครื่อง แสดงยอดเดือนนี้ ยอดค้าง วันครบกำหนด และการแจ้งเตือน</li></ul>
 <h3>4. ท้าวแชร์ (ส่วนที่ 2)</h3>
 <ul><li><b>วงแชร์</b> สร้าง/แก้ไข/ระงับ/ปิดวง กำหนดจำนวนสมาชิก จำนวนมือ เงินต่อมือ วันชำระ เดือนเริ่ม จำนวนรอบ ช่องทางชำระ เงื่อนไข · เปิดรายละเอียดวงเพื่อเพิ่มสมาชิกและจำนวนมือ (ถือหลายมือได้)</li>
-<li><b>สมาชิก</b> เพิ่ม แก้ไข ระงับ ลบ นำเข้าจาก CSV ดูยอดค้างและประวัติรายบุคคล</li>
+<li><b>สมาชิก</b> เพิ่ม แก้ไข ระงับ ลบ นำเข้าทีละหลายคน (แม่แบบ Excel/CSV หรือวางรายชื่อ) ดูยอดค้างและประวัติรายบุคคล</li>
+<li><b>แชร์ดอก</b> เมนูวงแชร์ → “สร้างวงจากโพสต์ LINE” วางโพสต์ของวง ระบบแยกมือ ดอก และผู้ที่จ่ายแล้ว (✅) ให้ ตรวจยอดเทียบโพสต์ก่อนบันทึก · ทุกงวดกด “บันทึกผู้รับเงิน (เปีย)” แล้ว “คัดลอกข้อความโพสต์ LINE” ไปโพสต์ได้ทันที</li>
 <li><b>บันทึกการชำระ</b> ระบุวันเวลาชำระจริง ช่องทาง ผู้บันทึก แนบสลิปได้ · แก้ไข/ยกเลิกต้องระบุเหตุผล และวันเวลาชำระเดิมจะไม่ถูกเปลี่ยน</li>
 <li><b>ติดตาม/ทวงถาม</b> สร้างข้อความรายบุคคลหรือรวม คัดลอกไปส่ง LINE ระบบบันทึกวันที่แจ้งเตือนล่าสุด</li>
 <li><b>การแสดงผลหน้าสมาชิก</b> เปิด/ปิดและเลื่อนลำดับบล็อกบนแดชบอร์ดสรุปวง (สรุปตัวเลข · การ์ดวงแชร์ · รายชื่อที่ยังไม่ชำระ · กราฟ) เลือกแสดง/ซ่อนยอดเงิน ช่องทางชำระ หน้าย่อย และวงแชร์แต่ละวง พร้อมเขียนประกาศถึงสมาชิก</li>
