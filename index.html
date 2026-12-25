@@ -20,6 +20,8 @@
   --side:292px;
 }
 *{box-sizing:border-box}
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,textarea,.allow-copy,.allow-copy *{-webkit-user-select:text;user-select:text}
 html{-webkit-text-size-adjust:100%}
 html,body{margin:0;padding:0}
 body{font-family:var(--font);color:var(--ink);background:var(--bg);font-size:17px;line-height:1.6;-webkit-font-smoothing:antialiased}
@@ -281,7 +283,7 @@ kbd{background:var(--gray-bg);border:1px solid var(--line);border-bottom-width:2
     <div class="brand"><div class="logo">ว</div><div><b id="brandName">ระบบบริหารจัดการวงแชร์</b><span id="brandRole"></span></div></div>
     <div class="mode-switch" id="modeSwitch" role="tablist" aria-label="สลับโหมด"><button data-mode="view" role="tab">ICON:eye ดูสถานะ</button><button data-mode="manage" role="tab">ICON:settings จัดการระบบ</button></div>
     <nav class="nav" id="nav"></nav>
-    <div class="side-user"><div class="avatar" id="sideAvatar">?</div><div class="who"><b id="sideName"></b><span id="sideUser"></span></div></div>
+    <div class="side-user"><div class="avatar" id="sideAvatar">?</div><div class="who"><b id="sideName"></b><span id="sideUser"></span></div><button class="btn ghost icon hidden" id="lockBtn" title="ล็อกส่วนจัดการ" aria-label="ล็อกส่วนจัดการ" style="color:#d6def8">ICON:lock</button></div>
   </aside>
   <div class="overlay" id="overlay"></div>
   <nav class="bottom-nav" id="bottomNav" aria-label="เมนูหลัก"></nav>
@@ -306,7 +308,9 @@ kbd{background:var(--gray-bg);border:1px solid var(--line);border-bottom-width:2
  * ---------------------------------------------------------------------
  *  แบ่งเป็น 2 ส่วน
  *   ส่วนที่ 1  ดูสถานะการชำระ — สำหรับสมาชิกในวง เปิดดูได้โดยไม่ต้องเข้าสู่ระบบ (ไม่เปิดเผยเบอร์โทร/LINE)
- *   ส่วนที่ 2  ส่วนจัดการของท้าวแชร์ — สร้างวง สมาชิก บันทึกการชำระ รายงาน ตั้งค่า (ไม่มีการเข้าสู่ระบบ)
+ *   ส่วนที่ 2  ส่วนจัดการของท้าวแชร์ — สร้างวง สมาชิก บันทึกการชำระ รายงาน ตั้งค่า
+ *              ต้องใส่รหัสส่วนจัดการ (มี 2 รหัส ตรวจที่เซิร์ฟเวอร์ เก็บเฉพาะค่า Hash)
+ *  - ผลการอ่านข้อมูลถูกเก็บในแคช (CacheService) จนกว่าข้อมูลจะเปลี่ยน เพื่อให้ตอบสนองเร็ว
  *
  *  วิธีติดตั้งโดยย่อ
  *   1) สร้าง Google Sheet ใหม่ > ส่วนขยาย > Apps Script > วางโค้ดนี้ทั้งหมด > บันทึก
@@ -317,9 +321,19 @@ kbd{background:var(--gray-bg);border:1px solid var(--line);border-bottom-width:2
  * =====================================================================
  */
 
-var APP_VERSION = '2.2.0';
+var APP_VERSION = '2.3.0';
 var TZ = 'Asia/Bangkok';
 var MAX_SLIP_BYTES = 4 * 1024 * 1024;
+var PW_ROUNDS = 500;
+var TOKEN_HOURS = 12, REMEMBER_DAYS = 30;
+var CACHE_TTL = 600; // วินาที (แคชผลการอ่าน ล้างอัตโนมัติเมื่อมีการบันทึกข้อมูล)
+// รหัสส่วนจัดการเริ่มต้น 2 รหัส (ดูรหัสได้ในคู่มือ) — เก็บเฉพาะค่า Hash ไม่มีรหัสจริงในโค้ด เปลี่ยนได้ในเมนูตั้งค่าระบบ
+var DEFAULT_PASSWORDS = [
+  { salt: 'share-pw1-v2', hash: '818a972ca238811c9719e96cfab91519524910283d82956a4e6f98819dca509a' },
+  { salt: 'share-pw2-v2', hash: '1efec6dd67ff274e8150a06dbf2aac7918a89fdded7bf539a0787413f3751426' }
+];
+// คำสั่งอ่านข้อมูลที่เก็บผลไว้ในแคชได้
+var READ_CACHE = { info: 1, overview: 1, shareStatus: 1, memberStatus: 1, dashboard: 1, lookups: 1, listShares: 1, getShare: 1, listMembers: 1, memberDetail: 1, paymentBoard: 1, listReminders: 1, auditLog: 1, getConfig: 1, getDisplay: 1, txHistory: 1 };
 
 // การแสดงผลหน้าสมาชิก (ผู้จัดการระบบเปิด/ปิด และเลื่อนลำดับได้ในเมนู "การแสดงผลหน้าสมาชิก")
 var DISPLAY_BLOCKS = ['stats', 'shares', 'unpaid', 'chart'];
@@ -343,6 +357,10 @@ var SCHEMA = {
 // pub: ใช้ได้ก่อนติดตั้งฐานข้อมูล · write: ล็อกการเขียนพร้อมกันเพื่อป้องกันข้อมูลซ้ำ
 var ACTIONS = {
   ping: { pub: true, fn: apiPing },
+  info: { pub: true, fn: apiInfo },
+  unlock: { pub: true, fn: apiUnlock, write: true, quiet: true },
+  lock: { pub: true, fn: apiLock },
+  setPasswords: { fn: apiSetPasswords, write: true, quiet: true },
   setup: { pub: true, fn: apiSetup, write: true },
   pulse: { pub: true, fn: apiPulse },
   overview: { pub: true, fn: apiOverview },
@@ -403,13 +421,17 @@ function handle_(req) {
   try {
     var spec = ACTIONS[req && req.action];
     if (!spec) fail('ไม่พบคำสั่ง: ' + (req && req.action), 404);
-    var actor = '';
+    var actor = str_(req.actor, 60) || props_().getProperty('MANAGER_NAME') || 'ท้าวแชร์';
     if (!spec.pub) {
       requireInit_();
-      actor = str_(req.actor, 60) || config_().manager_name || 'ท้าวแชร์';
+      req._slot = checkManage_(req.token);
     }
     var data = (req.data && typeof req.data === 'object') ? req.data : {};
-    var result;
+    var result, ck = READ_CACHE[req.action] ? cacheKey_(req.action, data) : '';
+    if (ck) {
+      var hit = CacheService.getScriptCache().get(ck);
+      if (hit) return { ok: true, data: JSON.parse(hit), server_time: now_(), cached: true };
+    }
     if (spec.write) {
       lock = LockService.getScriptLock();
       if (!lock.tryLock(25000)) fail('ระบบกำลังบันทึกข้อมูลอื่นอยู่ กรุณาลองใหม่อีกครั้ง', 503);
@@ -417,6 +439,7 @@ function handle_(req) {
       result = spec.fn(data, actor, req);
       if (!spec.quiet) markChange_();
     } else result = spec.fn(data, actor, req);
+    if (ck) { try { var js = JSON.stringify(result); if (js.length < 95000) CacheService.getScriptCache().put(ck, js, CACHE_TTL); } catch (e) { } }
     return { ok: true, data: result, server_time: now_() };
   } catch (x) {
     return { ok: false, error: x.userMessage || ('เกิดข้อผิดพลาดของระบบ: ' + (x.message || x)), code: x.code || 500, server_time: safeNow_() };
@@ -536,9 +559,88 @@ function hiddenShares_() { try { var a = JSON.parse(config_().public_hidden_shar
 function publicShares_() { var h = hiddenShares_(); return rows_('Shares').filter(function (s) { return s.status !== 'closed' && h.indexOf(s.share_id) < 0; }); }
 function stripMoney_(o, keys) { keys.forEach(function (k) { delete o[k]; }); return o; }
 
-function markChange_() { try { setConfig_('last_change', now_() + '#' + Utilities.getUuid().substr(0, 6)); } catch (e) { } }
-function initialized_() { var ss = getSS_(false); return !!(ss && ss.getSheetByName('Config') && config_().initialized === 'yes'); }
+function props_() { return PropertiesService.getScriptProperties(); }
+function lastChange_() { return props_().getProperty('LAST_CHANGE') || ''; }
+function markChange_() {
+  var v = now_() + '#' + Utilities.getUuid().substr(0, 6);
+  props_().setProperty('LAST_CHANGE', v);   // อ่านเร็ว ไม่ต้องเปิดชีต + ทำให้แคชเดิมหมดอายุ
+  try { setConfig_('last_change', v); } catch (e) { }
+}
+function md5hex_(s) { var b = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, s, Utilities.Charset.UTF_8), h = ''; for (var i = 0; i < b.length; i++) { var v = (b[i] + 256) % 256; h += (v < 16 ? '0' : '') + v.toString(16); } return h; }
+function cacheKey_(action, data) { return 'r_' + md5hex_([APP_VERSION, action, JSON.stringify(data), lastChange_(), today_()].join('|')); }
+function initialized_() {
+  if (props_().getProperty('INITIALIZED') === 'yes') return true;
+  var ss = getSS_(false), ok = !!(ss && ss.getSheetByName('Config') && config_().initialized === 'yes');
+  if (ok) syncProps_();
+  return ok;
+}
+function syncProps_() { // ค่าที่ใช้บ่อยเก็บใน ScriptProperties เพื่อลดการเปิดชีต
+  var c = config_(), p = props_();
+  if (c.initialized === 'yes') p.setProperty('INITIALIZED', 'yes');
+  if (c.manager_name) p.setProperty('MANAGER_NAME', c.manager_name);
+  if (!p.getProperty('LAST_CHANGE')) p.setProperty('LAST_CHANGE', c.last_change || now_());
+  if (c.pw_generation && !p.getProperty('PW_GEN')) p.setProperty('PW_GEN', c.pw_generation);
+}
+
+/* ----- รหัสส่วนจัดการ (2 รหัส) ----- */
+function sha256hex_(s) { var b = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s, Utilities.Charset.UTF_8), h = ''; for (var i = 0; i < b.length; i++) { var v = (b[i] + 256) % 256; h += (v < 16 ? '0' : '') + v.toString(16); } return h; }
+function hashPw_(pw, salt) { var h = salt + '|' + pw; for (var i = 0; i < PW_ROUNDS; i++) h = sha256hex_(salt + '|' + h); return h; }
+function pwSlots_() {
+  var c = config_();
+  return [1, 2].map(function (i) {
+    var h = c['manage_pw' + i + '_hash'];
+    return h ? { salt: c['manage_pw' + i + '_salt'], hash: h, custom: true } : { salt: DEFAULT_PASSWORDS[i - 1].salt, hash: DEFAULT_PASSWORDS[i - 1].hash, custom: false };
+  });
+}
+function checkManage_(token) {
+  if (!token) fail('กรุณาใส่รหัสส่วนจัดการ', 401);
+  var p = props_(), raw = p.getProperty('t_' + token), v = null;
+  try { v = raw ? JSON.parse(raw) : null; } catch (e) { v = null; }
+  if (!v || !(v.e > Date.now()) || v.g !== (p.getProperty('PW_GEN') || '')) { if (raw) p.deleteProperty('t_' + token); fail('รหัสส่วนจัดการหมดอายุหรือถูกเปลี่ยน กรุณาใส่รหัสอีกครั้ง', 401); }
+  return v.s;
+}
+function issueToken_(slot, remember) {
+  var token = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, ''), p = props_(), all = p.getProperties(), now = Date.now();
+  Object.keys(all).forEach(function (k) { if (k.indexOf('t_') === 0) { try { if (JSON.parse(all[k]).e < now) p.deleteProperty(k); } catch (e) { p.deleteProperty(k); } } });
+  p.setProperty('t_' + token, JSON.stringify({ e: now + (remember ? REMEMBER_DAYS * 86400000 : TOKEN_HOURS * 3600000), g: p.getProperty('PW_GEN') || '', s: slot }));
+  return token;
+}
+function clearTokens_() { var p = props_(), all = p.getProperties(); Object.keys(all).forEach(function (k) { if (k.indexOf('t_') === 0) p.deleteProperty(k); }); }
+function apiUnlock(d) {
+  requireInit_();
+  var cache = CacheService.getScriptCache(), fails = num_(cache.get('pwfail') || 0);
+  if (fails >= 8) fail('ใส่รหัสผิดหลายครั้ง กรุณารอ 5 นาทีแล้วลองใหม่', 429);
+  var pw = String(d.password || ''), slots = pwSlots_(), slot = 0;
+  for (var i = 0; i < slots.length && !slot; i++) if (hashPw_(pw, slots[i].salt) === slots[i].hash) slot = i + 1;
+  if (!slot) {
+    cache.put('pwfail', String(fails + 1), 300);
+    audit_(str_(d.actor, 60) || 'ไม่ทราบ', 'UNLOCK_FAIL', 'system', '', 'ใส่รหัสส่วนจัดการไม่ถูกต้อง', null, null);
+    fail('รหัสส่วนจัดการไม่ถูกต้อง', 400);
+  }
+  cache.remove('pwfail');
+  audit_(str_(d.actor, 60) || 'ท้าวแชร์', 'UNLOCK', 'system', '', 'เข้าส่วนจัดการด้วยรหัสที่ ' + slot, null, null);
+  return { token: issueToken_(slot, !!d.remember), slot: slot, remember: !!d.remember };
+}
+function apiLock(d, a, req) { if (req.token) props_().deleteProperty('t_' + req.token); return { done: true }; }
+function apiSetPasswords(d, actor, req) {
+  var changed = [];
+  [1, 2].forEach(function (i) {
+    var pw = String(d['pw' + i] || '');
+    if (!pw) return;
+    if (pw.length < 6) fail('รหัสที่ ' + i + ' ต้องมีอย่างน้อย 6 ตัวอักษร');
+    changed.push(i);
+  });
+  if (!changed.length) fail('กรุณากรอกรหัสใหม่อย่างน้อย 1 รหัส');
+  if (d.pw1 && d.pw2 && d.pw1 === d.pw2) fail('รหัสที่ 1 และรหัสที่ 2 ต้องไม่ซ้ำกัน');
+  changed.forEach(function (i) { var salt = Utilities.getUuid().replace(/-/g, ''); setConfig_('manage_pw' + i + '_salt', salt); setConfig_('manage_pw' + i + '_hash', hashPw_(String(d['pw' + i]), salt)); });
+  var gen = Utilities.getUuid().substr(0, 8);
+  setConfig_('pw_generation', gen); props_().setProperty('PW_GEN', gen); clearTokens_();
+  audit_(actor, 'SET_PASSWORDS', 'config', '', 'เปลี่ยนรหัสส่วนจัดการ: รหัสที่ ' + changed.join(', '), null, null);
+  markChange_();
+  return { changed: changed, token: issueToken_(req._slot || 1, true) };
+}
 function requireInit_() {
+  if (props_().getProperty('INITIALIZED') === 'yes') return;
   if (!initialized_()) fail('ฐานข้อมูลยังไม่ได้ติดตั้ง กรุณาไปที่เมนู "ตั้งค่าฐานข้อมูล" แล้วกด "ติดตั้งฐานข้อมูล"', 503);
 }
 function clean_(o) { var c = {}; for (var k in o) if (k !== '_row') c[k] = o[k]; return c; }
@@ -652,7 +754,14 @@ function apiPing() {
     db_version: c.version || '', display: initialized ? display_() : null
   };
 }
-function apiPulse() { requireInit_(); return { last_change: config_().last_change || '', server_time: now_() }; }
+function apiPulse() { return { last_change: lastChange_(), server_time: now_() }; }
+/** ข้อมูลพื้นฐานสำหรับเปิดหน้าเว็บ (เร็วกว่า ping เพราะไม่ตรวจหัวคอลัมน์ทุกชีต) */
+function apiInfo() {
+  if (!initialized_()) { var pg = apiPing(); pg.last_change = ''; return pg; }
+  var c;
+  try { c = config_(); } catch (e) { props_().deleteProperty('INITIALIZED'); var pg2 = apiPing(); pg2.last_change = ''; return pg2; }
+  return { app: 'share-management-system', version: APP_VERSION, initialized: true, has_spreadsheet: true, system_name: c.system_name || 'ระบบบริหารจัดการวงแชร์', manager_name: c.manager_name || '', display: display_(), last_change: lastChange_(), timezone: TZ, server_time: now_() };
+}
 
 function apiOverview() {
   requireInit_();
@@ -754,6 +863,7 @@ function apiSetup(d) {
       fail('ระบบได้รับการติดตั้งแล้ว ไม่สามารถติดตั้งซ้ำได้', 409);
     }
   }
+  props_().deleteProperty('INITIALIZED');
   var created = ensureSheets_(ss);
   _rows = {};
   var t = now_();
@@ -764,6 +874,7 @@ function apiSetup(d) {
   var seeded = false;
   if (d.sample && rows_('Shares').length === 0) { seed_(); seeded = true; }
   setConfig_('initialized', 'yes');
+  _rows = {}; syncProps_(); markChange_();
   audit_('ระบบ', 'SETUP', 'system', '', 'ติดตั้งระบบครั้งแรก', null, { version: APP_VERSION, sample: seeded });
   return { created: created, seeded: seeded, slip_folder: folderOk, spreadsheet_name: ss.getName(), spreadsheet_url: ss.getUrl() };
 }
@@ -1144,14 +1255,14 @@ function apiAuditLog(d) {
 
 function apiGetConfig() {
   var c = config_();
-  return { system_name: c.system_name, manager_name: c.manager_name || '', reminder_days_before: num_(c.reminder_days_before || 3), reminder_template: c.reminder_template || DEFAULT_TEMPLATE, setup_at: c.setup_at, version: APP_VERSION, last_backup: c.last_backup || '', last_backup_url: c.last_backup_url || '' };
+  return { system_name: c.system_name, manager_name: c.manager_name || '', reminder_days_before: num_(c.reminder_days_before || 3), reminder_template: c.reminder_template || DEFAULT_TEMPLATE, setup_at: c.setup_at, version: APP_VERSION, passwords: pwSlots_().map(function (x, i) { return { slot: i + 1, custom: x.custom }; }), last_backup: c.last_backup || '', last_backup_url: c.last_backup_url || '' };
 }
 function apiSaveConfig(d, actor) {
   var before = apiGetConfig(), name = str_(d.system_name, 120);
   if (!name) fail('กรุณาระบุชื่อระบบ');
   var days = intIn_(d.reminder_days_before, 0, 30, 'จำนวนวันแจ้งเตือนล่วงหน้า'), tpl = str_(d.reminder_template, 3000);
   if (!tpl) fail('กรุณาระบุข้อความแจ้งเตือน');
-  setConfig_('system_name', name); setConfig_('manager_name', str_(d.manager_name, 60) || 'ท้าวแชร์');
+  setConfig_('system_name', name); setConfig_('manager_name', str_(d.manager_name, 60) || 'ท้าวแชร์'); props_().setProperty('MANAGER_NAME', str_(d.manager_name, 60) || 'ท้าวแชร์');
   setConfig_('reminder_days_before', days); setConfig_('reminder_template', tpl);
   audit_(actor, 'UPDATE_CONFIG', 'config', '', '', { system_name: before.system_name, manager_name: before.manager_name, reminder_days_before: before.reminder_days_before }, { system_name: name, manager_name: str_(d.manager_name, 60), reminder_days_before: days });
   return apiGetConfig();
@@ -1181,7 +1292,7 @@ function apiSystemCheck() {
   try { var fid = config_().slip_folder_id; if (fid) { folderMsg = DriveApp.getFolderById(fid).getName(); folderOk = true; } else folderMsg = 'ยังไม่มีโฟลเดอร์ (จะสร้างอัตโนมัติเมื่อแนบหลักฐานครั้งแรก)'; } catch (e) { folderMsg = 'เข้าถึงโฟลเดอร์ไม่ได้: ' + (e.message || e); }
   return { ping: ping, spreadsheet: ss ? { name: ss.getName(), url: ss.getUrl(), id: ss.getId() } : null, counts: counts, write_test: { ok: writeOk, message: writeMsg }, slip_folder: { ok: folderOk, message: folderMsg } };
 }
-function apiRepair(d, actor) { var created = ensureSheets_(getSS_(false)); _rows = {}; audit_(actor, 'REPAIR_DATABASE', 'system', '', '', null, { created: created }); return { created: created, ping: apiPing() }; }
+function apiRepair(d, actor) { var created = ensureSheets_(getSS_(false)); _rows = {}; syncProps_(); audit_(actor, 'REPAIR_DATABASE', 'system', '', '', null, { created: created }); return { created: created, ping: apiPing() }; }
 function apiBackup(d, actor) {
   var ss = getSS_(false), name = 'สำรองข้อมูลวงแชร์ ' + Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HHmm');
   var copy = DriveApp.getFileById(ss.getId()).makeCopy(name);
@@ -1192,9 +1303,23 @@ function apiBackup(d, actor) {
 function apiExportAll() {
   var out = {};
   Object.keys(SCHEMA).forEach(function (n) {
-    out[n] = { columns: SCHEMA[n], rows: rows_(n).filter(function (r) { return n !== 'Config' || ['health_check', 'manage_pin_hash', 'manage_pin_salt', 'pin_generation'].indexOf(r.key) < 0; }).map(function (r) { return SCHEMA[n].map(function (c) { return r[c]; }); }) };
+    out[n] = { columns: SCHEMA[n], rows: rows_(n).filter(function (r) { return n !== 'Config' || ['health_check', 'manage_pin_hash', 'manage_pin_salt', 'pin_generation', 'manage_pw1_hash', 'manage_pw1_salt', 'manage_pw2_hash', 'manage_pw2_salt', 'pw_generation'].indexOf(r.key) < 0; }).map(function (r) { return SCHEMA[n].map(function (c) { return r[c]; }); }) };
   });
   return { exported_at: now_(), tables: out };
+}
+
+/** ลืมรหัสส่วนจัดการ: เจ้าของสคริปต์เลือกฟังก์ชันนี้ในตัวแก้ไข Apps Script แล้วกด "เรียกใช้" — รหัสทั้ง 2 จะกลับเป็นค่าเริ่มต้นตามคู่มือ */
+function resetManagePasswords() {
+  _rows = {}; _ssCache = null;
+  requireInit_();
+  ['manage_pw1_hash', 'manage_pw1_salt', 'manage_pw2_hash', 'manage_pw2_salt'].forEach(function (k) { setConfig_(k, ''); });
+  var gen = Utilities.getUuid().substr(0, 8);
+  setConfig_('pw_generation', gen); props_().setProperty('PW_GEN', gen); clearTokens_();
+  CacheService.getScriptCache().remove('pwfail');
+  audit_('เจ้าของสคริปต์', 'RESET_PASSWORDS', 'config', '', 'คืนค่ารหัสส่วนจัดการเป็นค่าเริ่มต้น', null, null);
+  markChange_();
+  Logger.log('คืนค่ารหัสส่วนจัดการเป็นค่าเริ่มต้นแล้ว');
+  return 'ok';
 }
 
 /** เรียกใช้ครั้งเดียวจากตัวแก้ไขสคริปต์ หากต้องการอนุญาตสิทธิ์ล่วงหน้า (ไม่บังคับ) */
@@ -1207,13 +1332,30 @@ function authorize() { getSS_(true); DriveApp.getRootFolder(); CacheService.getS
    ส่วนที่ 1 ดูสถานะการชำระ (ไม่ต้องเข้าสู่ระบบ) · ส่วนที่ 2 ส่วนจัดการของท้าวแชร์
    ข้อมูลทั้งหมดเก็บใน Google Sheet ผ่าน Google Apps Script Web App
    ===================================================================== */
-const APP_VERSION = '2.2.0';
+const APP_VERSION = '2.3.0';
 // ค่าที่ฝังในไฟล์ (สร้างจากเมนู "ตั้งค่าฐานข้อมูล" → "ไฟล์ HTML พร้อมใช้งาน")
 const EMBEDDED_API_URL = '';
 const EMBEDDED_VIEW_ONLY = false;
 // สำเนาไฟล์ต้นฉบับ ใช้สร้างไฟล์พร้อมใช้งาน
 const PRISTINE_HTML = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
-const LS_URL = 'shareApp.apiUrl', LS_ACTOR = 'shareApp.actor', LS_ME = 'shareApp.me';
+const LS_URL = 'shareApp.apiUrl', LS_ACTOR = 'shareApp.actor', LS_ME = 'shareApp.me', LS_TOKEN = 'shareApp.manageToken', LS_CACHE = 'shareApp.cache', LS_INFO = 'shareApp.info';
+
+/* ---------- ป้องกันการเปิดเครื่องมือนักพัฒนา (F12) / คลิกขวา / ดูซอร์สโค้ด / คัดลอกโค้ด ---------- */
+(function protect() {
+  const editable = t => t && t.closest && t.closest('input,textarea,[contenteditable="true"],.allow-copy');
+  document.addEventListener('contextmenu', e => { if (!editable(e.target)) e.preventDefault(); });
+  document.addEventListener('keydown', e => {
+    const k = (e.key || '').toLowerCase(), ctrl = e.ctrlKey || e.metaKey;
+    const blocked = e.key === 'F12'
+      || (ctrl && e.shiftKey && ['i', 'j', 'c', 'k'].includes(k))      // DevTools / Console / Inspect
+      || (e.metaKey && e.altKey && ['i', 'j', 'c', 'u'].includes(k))   // macOS
+      || (ctrl && ['u', 's'].includes(k));                              // ดูซอร์ส / บันทึกหน้า
+    if (blocked) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
+  document.addEventListener('copy', e => { if (!editable(e.target) && !editable(document.activeElement)) { e.preventDefault(); } });
+  document.addEventListener('cut', e => { if (!editable(e.target)) e.preventDefault(); });
+  document.addEventListener('dragstart', e => { if (!editable(e.target)) e.preventDefault(); });
+})();
 
 /* ---------------- icons ---------------- */
 const ICONS = {
@@ -1294,7 +1436,7 @@ const TXSTATUS = { confirmed: 'บันทึกแล้ว', void: 'ยกเ
 const SHSTATUS = { active: 'กำลังดำเนินการ', suspended: 'ระงับชั่วคราว', closed: 'ปิดวงแล้ว' };
 const USTATUS = { active: 'ใช้งาน', inactive: 'ระงับ' };
 const chip = (st, map = STATUS) => `<span class="chip ${esc(st)}">${esc(map[st] || st)}</span>`;
-const ACTION_TH = { SETUP: 'ติดตั้งระบบ', UPDATE_DISPLAY: 'ตั้งค่าการแสดงผลหน้าสมาชิก', UNLOCK_FAIL: 'กรอกรหัสส่วนจัดการผิด', SET_PIN: 'ตั้ง/เปลี่ยนรหัสส่วนจัดการ', REMOVE_PIN: 'ยกเลิกรหัสส่วนจัดการ', RECORD_PAYMENT: 'บันทึกการชำระเงิน', EDIT_PAYMENT: 'แก้ไขรายการชำระ', VOID_PAYMENT: 'ยกเลิกรายการชำระ', CREATE_SHARE: 'สร้างวงแชร์', UPDATE_SHARE: 'แก้ไขวงแชร์', SHARE_STATUS_ACTIVE: 'เปิดใช้งานวงแชร์', SHARE_STATUS_SUSPENDED: 'ระงับวงแชร์ชั่วคราว', SHARE_STATUS_CLOSED: 'ปิดวงแชร์', CREATE_MEMBER: 'เพิ่มสมาชิก', UPDATE_MEMBER: 'แก้ไขข้อมูลสมาชิก', ACTIVATE_MEMBER: 'เปิดใช้งานสมาชิก', DEACTIVATE_MEMBER: 'ระงับสมาชิก', DELETE_MEMBER: 'ลบสมาชิก', ADD_MEMBERSHIP: 'เพิ่มสมาชิกเข้าวง', UPDATE_MEMBERSHIP: 'แก้ไขจำนวนมือ', REMOVE_MEMBERSHIP: 'นำสมาชิกออกจากวง', LOG_REMINDER: 'ส่งข้อความทวงถาม', UPDATE_CONFIG: 'แก้ไขค่าระบบ', REPAIR_DATABASE: 'ซ่อมแซมฐานข้อมูล', BACKUP: 'สำรองข้อมูล' };
+const ACTION_TH = { SETUP: 'ติดตั้งระบบ', UNLOCK: 'เข้าส่วนจัดการ', SET_PASSWORDS: 'เปลี่ยนรหัสส่วนจัดการ', RESET_PASSWORDS: 'คืนค่ารหัสส่วนจัดการ', UPDATE_DISPLAY: 'ตั้งค่าการแสดงผลหน้าสมาชิก', UNLOCK_FAIL: 'กรอกรหัสส่วนจัดการผิด', SET_PIN: 'ตั้ง/เปลี่ยนรหัสส่วนจัดการ', REMOVE_PIN: 'ยกเลิกรหัสส่วนจัดการ', RECORD_PAYMENT: 'บันทึกการชำระเงิน', EDIT_PAYMENT: 'แก้ไขรายการชำระ', VOID_PAYMENT: 'ยกเลิกรายการชำระ', CREATE_SHARE: 'สร้างวงแชร์', UPDATE_SHARE: 'แก้ไขวงแชร์', SHARE_STATUS_ACTIVE: 'เปิดใช้งานวงแชร์', SHARE_STATUS_SUSPENDED: 'ระงับวงแชร์ชั่วคราว', SHARE_STATUS_CLOSED: 'ปิดวงแชร์', CREATE_MEMBER: 'เพิ่มสมาชิก', UPDATE_MEMBER: 'แก้ไขข้อมูลสมาชิก', ACTIVATE_MEMBER: 'เปิดใช้งานสมาชิก', DEACTIVATE_MEMBER: 'ระงับสมาชิก', DELETE_MEMBER: 'ลบสมาชิก', ADD_MEMBERSHIP: 'เพิ่มสมาชิกเข้าวง', UPDATE_MEMBERSHIP: 'แก้ไขจำนวนมือ', REMOVE_MEMBERSHIP: 'นำสมาชิกออกจากวง', LOG_REMINDER: 'ส่งข้อความทวงถาม', UPDATE_CONFIG: 'แก้ไขค่าระบบ', REPAIR_DATABASE: 'ซ่อมแซมฐานข้อมูล', BACKUP: 'สำรองข้อมูล' };
 const FIELD_TH = { amount: 'จำนวนเงิน', round_no: 'รอบ', period: 'รอบเดือน', status: 'สถานะ', note: 'หมายเหตุ', channel: 'ช่องทาง', name: 'ชื่อ', hands: 'จำนวนมือ', total_hands: 'จำนวนมือทั้งหมด', amount_per_hand: 'เงินต่อมือ', due_day: 'วันชำระ', start_period: 'เดือนเริ่มต้น', total_rounds: 'จำนวนรอบ', member_limit: 'จำนวนสมาชิก', payment_channel: 'ช่องทางชำระ', conditions: 'เงื่อนไข', phone: 'โทรศัพท์', line_id: 'LINE ID', email: 'อีเมล', username: 'ชื่อผู้ใช้', manager_id: 'ท้าวแชร์', permissions: 'สิทธิ์', reject_reason: 'เหตุผลปฏิเสธ', confirmed_at: 'วันที่ยืนยัน', edit_count: 'จำนวนครั้งที่แก้ไข', system_name: 'ชื่อระบบ', reminder_days_before: 'แจ้งเตือนล่วงหน้า (วัน)', reminder_template: 'ข้อความแจ้งเตือน', manager_name: 'ชื่อท้าวแชร์', paid_at: 'วันเวลาที่ชำระ', recorded_by: 'ผู้บันทึก' };
 
 class AppError extends Error { constructor(m, code) { super(m); this.code = code; } }
@@ -1686,7 +1828,7 @@ function reminderModal(rows, mode) {
 }
 
 /* ---------------- state ---------------- */
-const S = { info: null, infoErr: null, page: '', params: {}, seq: 0, f: {}, lastChange: '', pulseTimer: null, stale: false, lookups: null, ov: null };
+const S = { dirtyAt: 0, info: null, infoErr: null, page: '', params: {}, seq: 0, f: {}, lastChange: '', pulseTimer: null, stale: false, lookups: null, ov: null };
 const filt = (page, defaults) => (S.f[page] = Object.assign({}, defaults, S.f[page] || {}));
 const actorName = () => localStorage.getItem(LS_ACTOR) || (S.info && S.info.manager_name) || 'ท้าวแชร์';
 
@@ -1699,15 +1841,42 @@ const API = {
     return u;
   },
   set url(v) { localStorage.setItem(LS_URL, v); localStorage.setItem(LS_URL + '.base', EMBEDDED_API_URL); },
+  get token() { return localStorage.getItem(LS_TOKEN) || ''; },
+  set token(v) { v ? localStorage.setItem(LS_TOKEN, v) : localStorage.removeItem(LS_TOKEN); },
   busy: 0,
+  /** อ่านข้อมูล: แสดงผลจากแคชในเครื่องทันที แล้วอัปเดตจากเซิร์ฟเวอร์เบื้องหลัง (stale-while-revalidate) */
   async call(action, data = {}, opt = {}) {
+    if (!READS.has(action) || opt.fresh || opt.url) {
+      const t0 = Date.now(), d = await this.net(action, data, opt);
+      if (!READS.has(action) && !NOWRITE.has(action)) S.dirtyAt = t0 + 1;   // หลังบันทึกข้อมูล อ่านใหม่จากเซิร์ฟเวอร์เสมอ
+      if (READS.has(action)) cachePut(action, data, d, t0);
+      return d;
+    }
+    const key = cacheKey(action, data), hit = CACHE.get(key);
+    if (hit && hit.t > S.dirtyAt) {
+      if (Date.now() - hit.t > 4000 && !hit.inflight) {
+        hit.inflight = true;
+        const t0 = Date.now();
+        this.net(action, data, Object.assign({}, opt, { silent: true })).then(d => {
+          const changed = JSON.stringify(d) !== hit.s;
+          cachePut(action, data, d, t0);
+          if (changed) bgUpdated();
+        }).catch(() => { }).finally(() => { hit.inflight = false; });
+      }
+      return JSON.parse(hit.s);
+    }
+    const t0 = Date.now(), d = await this.net(action, data, opt);
+    cachePut(action, data, d, t0);
+    return d;
+  },
+  async net(action, data = {}, opt = {}) {
     const url = opt.url || this.url;
     if (!url) throw new AppError('ยังไม่ได้ตั้งค่าฐานข้อมูล (URL ของ Google Apps Script)', 'NO_URL');
     const ctrl = new AbortController(), tm = setTimeout(() => ctrl.abort(), opt.timeout || 90000);
     let text;
     this.busy++; if (!opt.silent) setSync('busy');
     try {
-      const res = await fetch(url, { method: 'POST', body: JSON.stringify({ action, actor: actorName(), data }), signal: ctrl.signal, redirect: 'follow' });
+      const res = await fetch(url, { method: 'POST', body: JSON.stringify({ action, token: this.token, actor: actorName(), data }), signal: ctrl.signal, redirect: 'follow' });
       text = await res.text();
     } catch (e) {
       setSync('err');
@@ -1717,11 +1886,44 @@ const API = {
     try { j = JSON.parse(text); } catch (e) { setSync('err'); throw new AppError('เซิร์ฟเวอร์ตอบกลับไม่ถูกต้อง — ตรวจสอบว่า Deploy เป็น "เว็บแอป" และตั้ง "ผู้มีสิทธิ์เข้าถึง: ทุกคน" แล้ว', 'BAD_RESPONSE'); }
     setSync('ok');
     if (!j.ok) {
+      if (j.code === 401 && action !== 'unlock') {
+        API.token = ''; CACHE.forEach((v, k) => { if (!PERSIST.has(k.split('|')[1])) CACHE.delete(k); });
+        buildShell();
+        if (!opt.noRedirect && PAGES[S.page] && (PAGES[S.page].sec === 'manage' || PAGES[S.page].sec === 'setup')) setTimeout(() => refreshPage(), 0);
+      }
       throw new AppError(j.error || 'เกิดข้อผิดพลาด', j.code);
     }
     return j.data;
   }
 };
+/* ---------- แคชข้อมูลในเครื่อง (เพื่อให้เปิดหน้าได้ทันที) ---------- */
+const READS = new Set(['info', 'overview', 'shareStatus', 'memberStatus', 'dashboard', 'lookups', 'listShares', 'getShare', 'listMembers', 'memberDetail', 'paymentBoard', 'listReminders', 'auditLog', 'getConfig', 'getDisplay', 'txHistory']);
+const PERSIST = new Set(['info', 'overview', 'shareStatus', 'memberStatus']);   // ข้อมูลสาธารณะเท่านั้นที่เก็บข้ามการเปิดไฟล์
+const NOWRITE = new Set(['ping', 'pulse', 'unlock', 'lock', 'report', 'getSlip', 'exportAll', 'systemCheck']);
+const CACHE = new Map();
+const cacheKey = (action, data) => API.url + '|' + action + '|' + JSON.stringify(data || {});
+function cachePut(action, data, d, t) {
+  CACHE.set(cacheKey(action, data), { t: t || Date.now(), s: JSON.stringify(d) });
+  if (PERSIST.has(action)) persistCache();
+}
+let persistTm;
+function persistCache() {
+  clearTimeout(persistTm);
+  persistTm = setTimeout(() => {
+    try {
+      const o = {};
+      CACHE.forEach((v, k) => { if (PERSIST.has(k.split('|')[1]) && v.s.length < 200000) o[k] = { t: v.t, s: v.s }; });
+      localStorage.setItem(LS_CACHE, JSON.stringify(o));
+    } catch (e) { }
+  }, 400);
+}
+(function loadCache() { try { const o = JSON.parse(localStorage.getItem(LS_CACHE) || '{}'); Object.keys(o).forEach(k => CACHE.set(k, { t: 1, s: o[k].s })); } catch (e) { } })();
+let bgTm;
+function bgUpdated() {   // ข้อมูลใหม่จากเซิร์ฟเวอร์ต่างจากที่แสดงอยู่ → แสดงผลใหม่แบบเงียบ
+  clearTimeout(bgTm);
+  bgTm = setTimeout(() => { S.ov = null; S.lookups = null; if ($('#modals').children.length) S.stale = true; else refreshPage(true); }, 150);
+}
+
 function setSync(state) {
   const d = $('#syncDot'), t = $('#syncText');
   if (!d) return;
@@ -1733,12 +1935,16 @@ function setSync(state) {
 }
 async function refreshInfo() {
   if (!API.url) { S.info = null; S.infoErr = null; return null; }
-  try { S.info = await API.call('ping', {}, { silent: true, timeout: 45000 }); S.infoErr = null; }
-  catch (e) { S.info = null; S.infoErr = e; }
+  try {
+    S.info = await API.call('info', {}, { silent: true, timeout: 45000, fresh: true }); S.infoErr = null;
+    if (!S.lastChange && S.info.last_change) S.lastChange = S.info.last_change;
+    saveInfo();
+  } catch (e) { S.info = null; S.infoErr = e; }
   buildShell();
   return S.info;
 }
 const dbReady = () => !!(API.url && S.info && S.info.initialized);
+const manageLocked = () => dbReady() && !API.token;
 
 /* =====================================================================
    APP SHELL
@@ -1777,6 +1983,7 @@ function buildShell() {
   $('#sideAvatar').innerHTML = ic(mode === 'manage' ? 'settings' : 'eye');
   $('#sideName').textContent = EMBEDDED_VIEW_ONLY ? 'โหมดดูสถานะ' : (mode === 'manage' ? 'ส่วนจัดการระบบ' : 'ส่วนดูสถานะการชำระ');
   $('#sideUser').textContent = EMBEDDED_VIEW_ONLY ? 'สำหรับสมาชิกในวง' : (mode === 'manage' ? 'ผู้บันทึก: ' + actorName() : 'สำหรับสมาชิกในวง');
+  $('#lockBtn').classList.toggle('hidden', !(mode === 'manage' && API.token));
   if (!API.url) setSync('');
 }
 $('#modeSwitch').onclick = e => { const b = e.target.closest('[data-mode]'); if (!b) return; goto(b.dataset.mode === 'manage' ? (dbReady() ? 'dashboard' : 'setup') : 'overview'); };
@@ -1805,6 +2012,7 @@ async function renderPage(silent) {
   el.dataset.ready = '0'; document.body.dataset.page = S.page;
   const done = () => { if (ctx.alive()) el.dataset.ready = '1'; };
   if (page.sec !== 'setup' && page.sec !== 'help' && !dbReady()) { el.onclick = null; el.innerHTML = notReadyHTML(); done(); return; }
+  if ((page.sec === 'manage' || page.sec === 'setup') && manageLocked()) { renderUnlock(el, ctx); done(); return; }
   if (!silent) el.innerHTML = loadingHTML();
   const sy = window.scrollY;
   try {
@@ -1825,6 +2033,37 @@ function notReadyHTML() {
   return `<div class="card center" style="padding:40px 20px">${ic('database', 'big')}<h2>ฐานข้อมูลยังไม่ได้ติดตั้ง</h2><p class="muted">เชื่อมต่อแล้ว แต่ยังไม่ได้สร้างชีตฐานข้อมูล</p>${EMBEDDED_VIEW_ONLY ? '' : `<a class="btn pink" href="#/setup">${ic('database')} ไปติดตั้งฐานข้อมูล</a>`}</div>`;
 }
 
+/* ---------- รหัสเข้าส่วนจัดการระบบ ---------- */
+function renderUnlock(el, ctx) {
+  el.onclick = null;
+  el.innerHTML = `<div class="login-wrap"><div class="card">
+    <div class="row" style="gap:14px;margin-bottom:10px"><div class="logo">${ic('lock')}</div><div><h2 style="margin:0;font-size:22px">ส่วนจัดการระบบ</h2><div class="muted">ใส่รหัสเพื่อเข้าจัดการวงแชร์</div></div></div>
+    <p class="small muted" style="margin-top:0">สมาชิกในวงดูสถานะการชำระได้ที่ <a href="#/overview">โหมดดูสถานะ</a> โดยไม่ต้องใช้รหัส</p>
+    <form id="unlockForm" autocomplete="off"><div class="field"><label for="pwIn">รหัสส่วนจัดการ</label>
+      <div style="position:relative"><input class="input" id="pwIn" type="password" autocomplete="current-password" style="padding-right:52px"><button type="button" class="btn ghost icon" id="pwEye" style="position:absolute;right:2px;top:2px" aria-label="แสดงรหัส">${ic('eye')}</button></div></div>
+      <div class="field"><label for="actorIn">ชื่อผู้บันทึก (แสดงในประวัติการแก้ไข)</label><input class="input" id="actorIn" value="${esc(actorName())}"></div>
+      <label class="check mb"><input type="checkbox" id="rememberIn"> จดจำในเครื่องนี้ 30 วัน (ไม่เลือก = 12 ชั่วโมง)</label>
+      <div class="form-err"></div><button class="btn primary" style="width:100%;min-height:52px;font-size:17px" id="unlockBtn">${ic('lock')} เข้าสู่ส่วนจัดการ</button></form>
+    <div class="small muted mt">ลืมรหัส? เจ้าของ Google Sheet เปิด Apps Script แล้วเรียกใช้ฟังก์ชัน <kbd>resetManagePasswords</kbd></div></div></div>`;
+  $('#pwEye').onclick = () => { const i = $('#pwIn'); i.type = i.type === 'password' ? 'text' : 'password'; };
+  const f = $('#unlockForm');
+  f.onsubmit = e => {
+    e.preventDefault();
+    withBtn($('#unlockBtn'), async () => {
+      try {
+        const name = $('#actorIn').value.trim(); if (name) localStorage.setItem(LS_ACTOR, name);
+        const r = await API.call('unlock', { password: $('#pwIn').value, actor: name, remember: $('#rememberIn').checked }, { noRedirect: true });
+        API.token = r.token; S.dirtyAt = Date.now(); buildShell(); toast('เข้าสู่ส่วนจัดการระบบแล้ว'); refreshPage();
+      } catch (err) { errBox(err.message, f); $('#pwIn').select(); }
+    });
+  };
+  if (!document.activeElement || document.activeElement === document.body) $('#pwIn').focus();
+}
+$('#lockBtn').onclick = async () => {
+  try { await API.call('lock', {}, { silent: true, noRedirect: true }); } catch (e) { }
+  API.token = ''; CACHE.forEach((v, k) => { if (!PERSIST.has(k.split('|')[1])) CACHE.delete(k); });
+  buildShell(); toast('ล็อกส่วนจัดการแล้ว'); refreshPage();
+};
 $('#menuBtn').onclick = () => document.body.classList.toggle('nav-open');
 $('#overlay').onclick = () => document.body.classList.remove('nav-open');
 $('#refreshBtn').onclick = async () => { await refreshInfo(); refreshPage(); };
@@ -1837,7 +2076,7 @@ async function pulse(baseline) {
   try {
     const r = await API.call('pulse', {}, { silent: true });
     if (!baseline && S.lastChange && r.last_change !== S.lastChange) {
-      S.lookups = null;
+      S.lookups = null; S.ov = null; S.dirtyAt = Date.now();
       if ($('#modals').children.length) S.stale = true; else refreshPage(true);
     }
     S.lastChange = r.last_change;
@@ -1877,7 +2116,7 @@ PAGES.overview = {
             <div class="row between small"><span>เดือนนี้ชำระแล้ว <b>${tp.paid_members}/${total}</b> คน</span><span class="muted">${pct}%</span></div>
             <div class="progress mt-s"><i style="width:${pct}%;background:var(--green)"></i></div>
             ${s.overdue_members ? `<div class="small mt-s" style="color:var(--orange)">${ic('alert')} มีสมาชิกเกินกำหนด ${s.overdue_members} คน</div>` : ''}
-            ${s.payment_channel ? `<div class="alert info small mt" style="margin-bottom:0">${ic('wallet')}<div><b>ช่องทางชำระ:</b> ${esc(s.payment_channel)}</div></div>` : ''}
+            ${s.payment_channel ? `<div class="alert info small mt allow-copy" style="margin-bottom:0">${ic('wallet')}<div><b>ช่องทางชำระ:</b> ${esc(s.payment_channel)}</div></div>` : ''}
             ${pageAllowed('status') ? `<div class="row mt"><a class="btn primary" href="#/status?share=${esc(s.share_id)}">${ic('list')} ดูสถานะการชำระ</a></div>` : ''}</div>`;
         }).join('') || `<div class="card">${emptyHTML('ยังไม่มีวงแชร์ที่เปิดแสดง', 'layers')}</div>`}</div>`,
       unpaid: () => `<div class="section-title">${ic('alert')} ยังไม่ชำระ / เกินกำหนด</div><div class="card">${tableHTML([
@@ -1917,7 +2156,7 @@ PAGES.status = {
         ${statCard('ครบกำหนดรอบนี้', fmtDate(curRows[0] ? curRows[0].due_date : ''), 'clock', 'orange', 'ชำระทุกวันที่ ' + s.due_day)}
         ${statCard('ชำระแล้ว (รอบนี้)', `${paidN}/${curRows.length} คน`, 'checkc', 'green')}
         ${statCard('ยังไม่ชำระ (รอบนี้)', `${curRows.length - paidN} คน`, 'alert', curRows.length - paidN ? 'red' : 'green')}</div>
-      ${s.payment_channel || s.conditions ? `<div class="alert info small mt">${ic('wallet')}<div>${s.payment_channel ? `<b>ช่องทางการชำระเงิน:</b> ${esc(s.payment_channel)}` : ''}${s.conditions ? `${s.payment_channel ? '<br>' : ''}<b>เงื่อนไข:</b> ${esc(s.conditions)}` : ''}</div></div>` : ''}
+      ${s.payment_channel || s.conditions ? `<div class="alert info small mt allow-copy">${ic('wallet')}<div>${s.payment_channel ? `<b>ช่องทางการชำระเงิน:</b> ${esc(s.payment_channel)}` : ''}${s.conditions ? `${s.payment_channel ? '<br>' : ''}<b>เงื่อนไข:</b> ${esc(s.conditions)}` : ''}</div></div>` : ''}
       <div class="card mt"><div class="card-head"><h2>สถานะรอบ ${fmtPeriod(cur)}</h2><span class="small muted">${esc(s.name)}</span></div>
       ${curRows.length ? tableHTML([
         { h: 'ลำดับ', v: (m, i) => i + 1, cls: 'center' },
@@ -1984,7 +2223,7 @@ PAGES.mystatus = {
         { h: 'สถานะการชำระ', v: r => chip(r.status) }
       ], rows, { empty: 'ยังไม่มีรายการที่ต้องชำระ' })}
       <div class="legend mt-s"><span>${chip('paid')}</span><span>${chip('unpaid')}</span><span>${chip('overdue')}</span><span>${chip('partial')}</span></div></div>
-      ${d.shares.filter(x => x.payment_channel).map(x => `<div class="alert info small mt">${ic('wallet')}<div><b>${esc(x.name)}</b> (${x.hands} มือ · ${baht(x.monthly)}/รอบ · ชำระทุกวันที่ ${x.due_day}) — ช่องทางชำระ: ${esc(x.payment_channel)}</div></div>`).join('')}`;
+      ${d.shares.filter(x => x.payment_channel).map(x => `<div class="alert info small mt allow-copy">${ic('wallet')}<div><b>${esc(x.name)}</b> (${x.hands} มือ · ${baht(x.monthly)}/รอบ · ชำระทุกวันที่ ${x.due_day}) — ช่องทางชำระ: ${esc(x.payment_channel)}</div></div>`).join('')}`;
     bind();
   }
 };
@@ -2527,13 +2766,28 @@ PAGES.settings = {
       <div class="card mt"><h2>${ic('user')} ชื่อผู้บันทึกบนเครื่องนี้</h2><p class="small muted" style="margin-top:0">ใช้บันทึกเป็นผู้ทำรายการในประวัติการแก้ไข (กรณีมีผู้ช่วยท้าวแชร์หลายคน)</p>
         <div class="row" style="flex-wrap:nowrap"><input class="input" id="actorSet" value="${esc(actorName())}" style="flex:1"><button class="btn" data-act="actor">บันทึก</button></div></div></div>
       <div>
-        <div class="card"><h2>${ic('database')} สำรองข้อมูล</h2><p class="small muted" style="margin-top:0">สร้างสำเนาไฟล์ Google Sheet ทั้งไฟล์ไว้ใน Google Drive</p>
+        <div class="card"><h2>${ic('lock')} รหัสส่วนจัดการระบบ</h2>
+          <p class="small muted" style="margin-top:0">มี 2 รหัส ใช้รหัสใดก็ได้เข้าส่วนจัดการ (เช่น ท้าวแชร์และผู้ช่วย) · ${(c.passwords || []).map(x => `รหัสที่ ${x.slot}: <b>${x.custom ? 'เปลี่ยนแล้ว' : 'ค่าเริ่มต้น'}</b>`).join(' · ')}</p>
+          <form id="pwForm" autocomplete="off"><div class="grid2"><div class="field"><label>รหัสที่ 1 ใหม่</label><input class="input" type="password" name="pw1" autocomplete="new-password" placeholder="เว้นว่าง = ไม่เปลี่ยน"></div>
+          <div class="field"><label>รหัสที่ 2 ใหม่</label><input class="input" type="password" name="pw2" autocomplete="new-password" placeholder="เว้นว่าง = ไม่เปลี่ยน"></div></div>
+          <div class="form-err"></div><div class="row"><button class="btn pink" id="pwBtn">${ic('key')} เปลี่ยนรหัส</button><button type="button" class="btn" data-act="lockNow">${ic('lock')} ล็อกส่วนจัดการ</button></div>
+          <div class="hint mt-s">อย่างน้อย 6 ตัวอักษร · เปลี่ยนแล้วทุกเครื่องต้องใส่รหัสใหม่</div></form></div>
+        <div class="card mt"><h2>${ic('database')} สำรองข้อมูล</h2><p class="small muted" style="margin-top:0">สร้างสำเนาไฟล์ Google Sheet ทั้งไฟล์ไว้ใน Google Drive</p>
           <button class="btn" data-act="backup">${ic('copy')} สำรองข้อมูลตอนนี้</button><div class="small mt-s" id="bkInfo">${c.last_backup ? `สำรองล่าสุด ${fmtDT(c.last_backup)} · <a href="${esc(c.last_backup_url)}" target="_blank" rel="noopener">เปิดไฟล์สำรอง</a>` : 'ยังไม่เคยสำรองข้อมูล'}</div></div>
         <div class="card mt"><h2>${ic('download')} ส่งออก / นำเข้า</h2><div class="row"><button class="btn" data-act="expx">${ic('download')} ส่งออก Excel</button><button class="btn" data-act="expj">${ic('file')} ส่งออก JSON</button><button class="btn" data-act="import">${ic('upload')} นำเข้าสมาชิก CSV</button></div></div>
       </div></div>`;
     $('#cfgForm').onsubmit = e => { e.preventDefault(); withBtn($('#cfgBtn'), async () => { try { S.config = await API.call('saveConfig', formValues(e.target)); await refreshInfo(); errBox('', e.target); toast('บันทึกค่าระบบแล้ว'); } catch (err) { errBox(err.message, e.target); } }); };
+    $('#pwForm').onsubmit = e => {
+      e.preventDefault();
+      withBtn($('#pwBtn'), async () => {
+        const v = formValues(e.target);
+        if (!v.pw1 && !v.pw2) return errBox('กรุณากรอกรหัสใหม่อย่างน้อย 1 รหัส', e.target);
+        try { const r = await API.call('setPasswords', v); API.token = r.token; e.target.reset(); errBox('', e.target); toast('เปลี่ยนรหัสส่วนจัดการแล้ว'); refreshPage(true); } catch (err) { errBox(err.message, e.target); }
+      });
+    };
     el.onclick = async e => {
       const b = e.target.closest('[data-act]'); if (!b) return;
+      if (b.dataset.act === 'lockNow') return $('#lockBtn').click();
       if (b.dataset.act === 'actor') { const v = $('#actorSet').value.trim(); if (v) { localStorage.setItem(LS_ACTOR, v); buildShell(); toast('บันทึกชื่อผู้บันทึกแล้ว'); } }
       if (b.dataset.act === 'backup') withBtn(b, async () => { try { const r = await API.call('backup', {}, { timeout: 180000 }); $('#bkInfo').innerHTML = `สำรองล่าสุด ${fmtDT(r.at)} · <a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.name)}</a>`; toast('สำรองข้อมูลเรียบร้อย'); } catch (err) { toast(err.message, 'err'); } });
       if (b.dataset.act === 'expx' || b.dataset.act === 'expj') withBtn(b, async () => {
@@ -2666,7 +2920,7 @@ PAGES.help = { title: 'คู่มือการใช้งาน', sec: 'hel
 
 const HELP_HTML = `
 <h3>1. ภาพรวมระบบ</h3>
-<p>ระบบทำงานเป็นไฟล์ HTML ไฟล์เดียว เก็บข้อมูลทั้งหมดใน Google Sheet ผ่าน Google Apps Script ไม่มีการเข้าสู่ระบบ ด้านบนของเมนูมีปุ่มสลับ 2 โหมด</p>
+<p>ระบบทำงานเป็นไฟล์ HTML ไฟล์เดียว เก็บข้อมูลทั้งหมดใน Google Sheet ผ่าน Google Apps Script ด้านบนของเมนูมีปุ่มสลับ 2 โหมด (โหมดจัดการระบบต้องใส่รหัส)</p>
 <ul><li><b>ดูสถานะ</b> สำหรับสมาชิกในวง: แดชบอร์ดสรุปวง · สถานะการชำระรายวง · ค้นหาสถานะของฉัน (ไม่แสดงเบอร์โทร/LINE)</li>
 <li><b>จัดการระบบ</b> สำหรับท้าวแชร์: แดชบอร์ด วงแชร์ สมาชิก บันทึกการชำระ ทวงถาม รายงาน ประวัติการแก้ไข การแสดงผลหน้าสมาชิก ตั้งค่าระบบ และตั้งค่าฐานข้อมูล</li></ul>
 <p>บนมือถือ/แท็บเล็ต ใช้แถบเมนูด้านล่าง และตารางจะแสดงเป็นการ์ดอ่านง่าย หน้าจอตรวจสอบการเปลี่ยนแปลงทุก 15 วินาที เวลาทั้งหมดเป็นเวลาไทย</p>
@@ -2686,24 +2940,38 @@ const HELP_HTML = `
 <li><b>ติดตาม/ทวงถาม</b> สร้างข้อความรายบุคคลหรือรวม คัดลอกไปส่ง LINE ระบบบันทึกวันที่แจ้งเตือนล่าสุด</li>
 <li><b>การแสดงผลหน้าสมาชิก</b> เปิด/ปิดและเลื่อนลำดับบล็อกบนแดชบอร์ดสรุปวง (สรุปตัวเลข · การ์ดวงแชร์ · รายชื่อที่ยังไม่ชำระ · กราฟ) เลือกแสดง/ซ่อนยอดเงิน ช่องทางชำระ หน้าย่อย และวงแชร์แต่ละวง พร้อมเขียนประกาศถึงสมาชิก</li>
 <li><b>รายงาน</b> 6 ประเภท ส่งออก Excel / CSV / PDF · <b>ประวัติการแก้ไข</b> ทุกการเปลี่ยนแปลงพร้อมค่าก่อน/หลัง</li></ul>
-<h3>5. ข้อมูลและการตรวจสอบย้อนหลัง</h3>
-<ul><li>ไม่มีการเข้าสู่ระบบ — ใครเปิดไฟล์ครบทุกส่วนได้ก็ใช้ส่วนจัดการได้ จึงควรเก็บไฟล์ครบทุกส่วนไว้ใช้เอง และเผยแพร่เฉพาะ <b>ไฟล์สำหรับสมาชิก</b></li>
-<li>ส่วนดูสถานะไม่แสดงเบอร์โทร/LINE · ทุกการเปลี่ยนแปลงบันทึกในชีต AuditLog พร้อมชื่อผู้บันทึก · ป้องกันการบันทึกยอดซ้ำและยอดเกิน</li>
-<li>ไม่ควรแก้ข้อมูลในชีตโดยตรง ให้แก้ผ่านระบบเพื่อให้มีประวัติ</li></ul>
-<h3>6. แก้ปัญหาที่พบบ่อย</h3>
+<h3>5. รหัสและความปลอดภัย</h3>
+<ul><li><b>ส่วนจัดการระบบต้องใส่รหัส</b> มี 2 รหัส (ดูรหัสเริ่มต้นในคู่มือการติดตั้ง) ใช้รหัสใดก็ได้ ตรวจที่เซิร์ฟเวอร์ทุกครั้ง เก็บเป็นค่า Hash เท่านั้น · เปลี่ยนได้ที่เมนูตั้งค่าระบบ</li>
+<li>ใส่รหัสผิด 8 ครั้งระบบล็อก 5 นาที · กดไอคอน 🔒 มุมล่างซ้ายเพื่อล็อกส่วนจัดการ · ลืมรหัส: เจ้าของ Google Sheet เรียกใช้ฟังก์ชัน <kbd>resetManagePasswords</kbd> ใน Apps Script</li>
+<li>หน้าเว็บปิดการกด F12 คลิกขวา ดูซอร์สโค้ด และคัดลอกข้อความ (ยกเว้นช่องกรอกข้อมูลและช่องทางชำระเงิน)</li>
+<li>ส่วนดูสถานะไม่แสดงเบอร์โทร/LINE · ทุกการเปลี่ยนแปลงบันทึกในชีต AuditLog พร้อมชื่อผู้บันทึก</li></ul>
+<h3>6. ความเร็วในการโหลด</h3>
+<ul><li>หน้าเว็บจำข้อมูลล่าสุดไว้ในเครื่อง เปิดครั้งต่อไปแสดงทันที แล้วอัปเดตจากเซิร์ฟเวอร์เบื้องหลัง</li>
+<li>เซิร์ฟเวอร์เก็บผลลัพธ์ไว้ในแคชจนกว่าจะมีการบันทึกข้อมูลใหม่ (แก้ในชีตโดยตรงจะเห็นผลภายใน 10 นาที)</li></ul>
+<h3>7. แก้ปัญหาที่พบบ่อย</h3>
 <ul><li><b>เชื่อมต่อไม่ได้</b> — ใช้ URL ที่ลงท้ายด้วย /exec และตั้งผู้มีสิทธิ์เข้าถึงเป็น “ทุกคน”</li>
 <li><b>แก้โค้ดแล้วไม่มีผล</b> — Deploy เวอร์ชันใหม่ (จัดการการทำให้ใช้งานได้ → แก้ไข → เวอร์ชันใหม่)</li>
 <li><b>ชีตหาย/หัวคอลัมน์เสีย</b> — เมนูตั้งค่าฐานข้อมูล → ซ่อมแซมฐานข้อมูล</li></ul>`;
 
 /* ---------- start ---------- */
 async function boot() {
+  try { const ci = JSON.parse(localStorage.getItem(LS_INFO) || 'null'); if (ci && ci.url === API.url) S.info = ci.info; } catch (e) { }
   buildShell();
   if (!API.url) return navigate();
+  if (S.info && S.info.initialized) {            // มีข้อมูลเดิมในเครื่อง → แสดงทันที แล้วค่อยอัปเดตเบื้องหลัง
+    startTimers(); navigate();
+    const before = JSON.stringify(S.info.display);
+    await refreshInfo(); saveInfo();
+    if (S.info && JSON.stringify(S.info.display) !== before) refreshPage(true);
+    if (!S.info) refreshPage();
+    return;
+  }
   $('#content').innerHTML = loadingHTML('กำลังเชื่อมต่อฐานข้อมูล…');
-  await refreshInfo();
+  await refreshInfo(); saveInfo();
   startTimers();
-  pulse(true).finally(navigate);
+  navigate();
 }
+function saveInfo() { try { if (S.info) localStorage.setItem(LS_INFO, JSON.stringify({ url: API.url, info: S.info })); } catch (e) { } }
 boot();
 </script>
 </body>
