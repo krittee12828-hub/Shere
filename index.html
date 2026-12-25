@@ -1792,7 +1792,7 @@ function authorize() { getSS_(true); DriveApp.getRootFolder(); CacheService.getS
    ส่วนที่ 1 ดูสถานะการชำระ (ไม่ต้องเข้าสู่ระบบ) · ส่วนที่ 2 ส่วนจัดการของท้าวแชร์
    ข้อมูลทั้งหมดเก็บใน Google Sheet ผ่าน Google Apps Script Web App
    ===================================================================== */
-const APP_VERSION = '2.6.1';
+const APP_VERSION = '2.7.0';
 // ค่าที่ฝังในไฟล์ (สร้างจากเมนู "ตั้งค่าฐานข้อมูล" → "ไฟล์ HTML พร้อมใช้งาน")
 const EMBEDDED_API_URL = '';
 const EMBEDDED_VIEW_ONLY = false;
@@ -1806,6 +1806,9 @@ const VIEW_ONLY = EMBEDDED_VIEW_ONLY || !!(GAS && GAS.view) || QS.get('view') ==
 const PRISTINE_HTML = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
 // ที่เก็บข้อมูลในเครื่อง (ถ้าเบราว์เซอร์ไม่อนุญาต เช่น บางโหมดของ iPhone ใช้หน่วยความจำชั่วคราวแทน)
 const LS = (() => { try { const k = '__share_t'; localStorage.setItem(k, '1'); localStorage.removeItem(k); return localStorage; } catch (e) { const m = new Map(); return { getItem: k => m.has(k) ? m.get(k) : null, setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) }; } })();
+const LS_CFG = 'shareApp.siteConfigUrl', CONFIG_FILE = 'share-config.json';
+/** ที่อยู่ฐานข้อมูลจากไฟล์ share-config.json ที่วางคู่กับหน้าเว็บ (เช่น GitHub Pages) — ทุกเครื่องที่เปิดเว็บนั้นใช้ฐานข้อมูลเดียวกัน */
+let CONFIG_URL = '';
 const LS_URL = 'shareApp.apiUrl', LS_ACTOR = 'shareApp.actor', LS_ME = 'shareApp.me', LS_TOKEN = 'shareApp.manageToken', LS_CACHE = 'shareApp.cache', LS_INFO = 'shareApp.info', LS_REM = 'shareApp.remember';
 
 /* ---------- ป้องกันการเปิดเครื่องมือนักพัฒนา (F12) / คลิกขวา / ดูซอร์สโค้ด / คัดลอกโค้ด ---------- */
@@ -2317,11 +2320,11 @@ const API = {
   // ใช้ URL ที่ฝังในไฟล์เป็นค่าหลัก เว้นแต่ผู้ใช้เปลี่ยน URL บนเครื่องนี้เอง
   get url() {
     if (IN_GAS) return GAS.url || 'apps-script';
-    const u = LS.getItem(LS_URL) || '', base = LS.getItem(LS_URL + '.base') || '';
-    if (EMBEDDED_API_URL && (!u || base !== EMBEDDED_API_URL)) return EMBEDDED_API_URL;
+    const u = LS.getItem(LS_URL) || '', base = LS.getItem(LS_URL + '.base') || '', emb = EMBEDDED_API_URL || CONFIG_URL;
+    if (emb && (!u || base !== emb)) return emb;
     return u;
   },
-  set url(v) { if (IN_GAS) return; LS.setItem(LS_URL, v); LS.setItem(LS_URL + '.base', EMBEDDED_API_URL); },
+  set url(v) { if (IN_GAS) return; LS.setItem(LS_URL, v); LS.setItem(LS_URL + '.base', EMBEDDED_API_URL || CONFIG_URL); },
   get token() { return LS.getItem(LS_TOKEN) || ''; },
   set token(v) { v ? LS.setItem(LS_TOKEN, v) : LS.removeItem(LS_TOKEN); },
   busy: 0,
@@ -2567,23 +2570,28 @@ function bindQuickConnect(el) {
   $('#quickUrl', el).onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); go(); } };
 }
 /** ไฟล์บนเว็บ (เช่น GitHub Pages) ที่ยังไม่ได้ฝังฐานข้อมูล → เครื่องอื่นจะเปิดแล้วไม่เห็นข้อมูล */
-function hostedNotEmbedded() { return !IN_GAS && /^https?:$/.test(location.protocol) && !/^(localhost|127\.)/.test(location.hostname) && !!API.url && EMBEDDED_API_URL !== API.url && !QS.has('db'); }
+function hostedNotEmbedded() { return !IN_GAS && /^https?:$/.test(location.protocol) && !/^(localhost|127\.)/.test(location.hostname) && !!API.url && EMBEDDED_API_URL !== API.url && CONFIG_URL !== API.url && !QS.has('db'); }
 function embedWarnHTML() {
   return `<div class="alert warn" id="embedWarn">${ic('alert')}<div><b>หน้าเว็บ ${esc(location.host)} ยังไม่ได้ฝังที่อยู่ฐานข้อมูล</b> — เครื่องนี้เห็นข้อมูลเพราะเคยตั้งค่าไว้ แต่เครื่องอื่นที่เปิดหน้านี้จะขึ้น “ยังไม่ได้เชื่อมต่อฐานข้อมูล”<br>
-    แก้ได้ 2 วิธี: <b>(1)</b> ดาวน์โหลดไฟล์ที่ฝังฐานข้อมูลแล้วไปอัปแทนไฟล์เดิมบนเว็บ หรือ <b>(2)</b> ใช้ลิงก์จากเมนู “ลิงก์ใช้งานหลายเครื่อง”
-    <div class="row mt-s"><button class="btn sm primary" data-emb="view">${ic('download')} ไฟล์สำหรับสมาชิก (index.html)</button><button class="btn sm" data-emb="full">${ic('download')} ไฟล์ครบทุกส่วน</button><a class="btn sm" href="#/links">${ic('link')} ลิงก์ใช้งานหลายเครื่อง</a></div></div></div>`;
+    วิธีที่ง่ายที่สุด: ดาวน์โหลดไฟล์ <b>${CONFIG_FILE}</b> แล้วอัปขึ้นที่เดียวกับ index.html (ทำครั้งเดียว อัปเดตเวอร์ชันใหม่ภายหลังก็ไม่หลุด) หรือใช้ไฟล์ที่ฝังฐานข้อมูลแล้ว / ลิงก์จากเมนู “ลิงก์ใช้งานหลายเครื่อง”
+    <div class="row mt-s"><button class="btn sm primary" data-emb="cfg">${ic('download')} ดาวน์โหลด ${CONFIG_FILE}</button><button class="btn sm" data-emb="view">${ic('download')} ไฟล์สำหรับสมาชิก (index.html)</button><button class="btn sm" data-emb="full">${ic('download')} ไฟล์ครบทุกส่วน</button><a class="btn sm" href="#/links">${ic('link')} ลิงก์ใช้งานหลายเครื่อง</a></div></div></div>`;
 }
 function downloadEmbedded(view) {
   try { download(view ? 'index.html' : 'ระบบวงแชร์-ท้าวแชร์.html', buildConfiguredHTML(API.url, view), 'text/html;charset=utf-8'); toast(view ? 'ดาวน์โหลด index.html (ฝังฐานข้อมูลแล้ว) — อัปแทนไฟล์เดิมบนเว็บ' : 'ดาวน์โหลดไฟล์ครบทุกส่วน (ฝังฐานข้อมูลแล้ว)'); }
   catch (err) { toast(err.message, 'err'); }
 }
-document.addEventListener('click', e => { const b = e.target.closest('[data-emb]'); if (b) downloadEmbedded(b.dataset.emb === 'view'); });
+function siteConfigText(url) { return JSON.stringify({ db: url, note: 'ที่อยู่ฐานข้อมูล Google Sheet ของระบบวงแชร์ — วางไฟล์นี้ไว้ที่เดียวกับ index.html' }, null, 2) + '\n'; }
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-emb]'); if (!b) return;
+  if (b.dataset.emb === 'cfg') { download(CONFIG_FILE, siteConfigText(API.url), 'application/json;charset=utf-8'); toast(`ดาวน์โหลด ${CONFIG_FILE} แล้ว — อัปขึ้นโฟลเดอร์เดียวกับ index.html บนเว็บ`, 'ok', 6000); }
+  else downloadEmbedded(b.dataset.emb === 'view');
+});
 function notReadyHTML() {
   if (!API.url) return `<div class="card" style="padding:32px 24px;max-width:720px;margin:0 auto"><div class="center">${ic('database', 'big')}<h2 style="margin-bottom:4px">เครื่องนี้ยังไม่ได้เชื่อมต่อฐานข้อมูล</h2>
       <p class="muted" style="margin-top:0">ข้อมูลทั้งหมดอยู่ใน Google Sheet ของท้าวแชร์ — เชื่อมครั้งเดียว เครื่องนี้จะจำไว้ และเห็นข้อมูลชุดเดียวกับทุกเครื่อง</p></div>
       <div class="field"><label for="quickUrl">วางลิงก์ที่ได้รับจากท้าวแชร์ หรือ URL ฐานข้อมูล (…/exec)</label>
         <div class="row" style="flex-wrap:nowrap"><input class="input allow-copy" id="quickUrl" style="flex:1;min-width:0" placeholder="https://script.google.com/macros/s/…/exec" spellcheck="false" autocomplete="off"><button class="btn primary" id="quickConn">${ic('wifi')} เชื่อมต่อ</button></div>
-        <div class="hint">ท้าวแชร์ดูลิงก์ได้ที่ ส่วนจัดการ → “ลิงก์ใช้งานหลายเครื่อง” (มี QR ให้สแกน)</div></div><div id="quickRes"></div>
+        <div class="hint">ท้าวแชร์ดูลิงก์ได้ที่ ส่วนจัดการ → “ลิงก์ใช้งานหลายเครื่อง” (มี QR ให้สแกน)${/^https?:$/.test(location.protocol) ? ` · เจ้าของเว็บ: อัปไฟล์ <b>${CONFIG_FILE}</b> ไว้คู่กับ index.html แล้วทุกเครื่องจะเชื่อมเองโดยไม่ต้องวางลิงก์` : ''}</div></div><div id="quickRes"></div>
       ${VIEW_ONLY ? '' : `<div class="center mt"><a class="btn" href="#/setup">${ic('database')} ติดตั้งฐานข้อมูลใหม่ (ท้าวแชร์ ครั้งแรก)</a></div>`}</div>`;
   if (S.infoErr) return `<div class="card"><div class="alert err">${ic('alert')}<div><b>เชื่อมต่อฐานข้อมูลไม่ได้</b><br>${esc(S.infoErr.message)}</div></div><button class="btn primary" onclick="refreshInfo().then(()=>refreshPage())">${ic('refresh')} ลองใหม่</button> ${VIEW_ONLY ? '' : `<a class="btn" href="#/setup">${ic('database')} ตั้งค่าฐานข้อมูล</a>`}</div>`;
   return `<div class="card center" style="padding:40px 20px">${ic('database', 'big')}<h2>ฐานข้อมูลยังไม่ได้ติดตั้ง</h2><p class="muted">เชื่อมต่อแล้ว แต่ยังไม่ได้สร้างชีตฐานข้อมูล</p>${VIEW_ONLY ? '' : `<a class="btn pink" href="#/setup">${ic('database')} ไปติดตั้งฐานข้อมูล</a>`}</div>`;
@@ -3848,7 +3856,7 @@ function appLinks() {
     return { kind: 'gas', base, make: q => base + (q ? '?' + q : '') };
   }
   if (/^https?:$/.test(location.protocol) && API.url) {
-    const base = location.origin + location.pathname, db = EMBEDDED_API_URL === API.url ? '' : 'db=' + encodeURIComponent(API.url);
+    const base = location.origin + location.pathname, db = EMBEDDED_API_URL === API.url || CONFIG_URL === API.url ? '' : 'db=' + encodeURIComponent(API.url);
     return { kind: 'web', base, make: q => base + ((db || q) ? '?' + [db, q].filter(Boolean).join('&') : '') };
   }
   return { kind: 'none' };
@@ -3905,7 +3913,12 @@ PAGES.links = {
         <p class="small" style="margin-top:0">ให้ลิงก์เว็บแอป <span class="allow-copy" style="word-break:break-all">${esc(IN_GAS ? '' : (/\/exec$/.test(API.url) ? API.url : info.app_url || 'https://script.google.com/macros/s/…/exec'))}</span> เปิดหน้าระบบได้ทันทีบนทุกเครื่อง</p>${gasSteps}</div>` : `<div class="card mt"><h2>${ic('refresh')} เมื่ออัปเดตระบบเวอร์ชันใหม่</h2><p class="small" style="margin:0">วาง Code.gs ใหม่ และแทนเนื้อหาไฟล์ <b>index</b> ด้วยไฟล์ใหม่ แล้ว Deploy เวอร์ชันใหม่ ทุกคนจะได้ระบบใหม่จากลิงก์เดิม</p><div class="row mt-s"><button class="btn sm" data-lk="gasdl">${ic('download')} ดาวน์โหลด index.html (เวอร์ชันนี้)</button></div></div>`}
       ${/^https?:\/\//.test(API.url) ? `<div class="card mt"><h2>${ic('download')} ไฟล์ที่ฝังฐานข้อมูลแล้ว (สำหรับ GitHub Pages / ส่งไฟล์)</h2>
         <p class="small" style="margin-top:0">เปิดบนเครื่องไหนก็เชื่อม Google Sheet เดียวกันทันที ไม่ต้องตั้งค่า · <b>ทุกครั้งที่อัปเดตระบบเวอร์ชันใหม่ ให้ดาวน์โหลดจากปุ่มนี้แล้วอัปแทน</b> (ไฟล์ใหม่ที่ได้รับมาจะยังไม่ได้ฝังที่อยู่ฐานข้อมูล)</p>
-        <div class="row"><button class="btn primary" data-emb="view">${ic('eye')} ไฟล์สำหรับสมาชิก (index.html)</button><button class="btn" data-emb="full">${ic('settings')} ไฟล์ครบทุกส่วน</button></div></div>` : ''}
+        <div class="row"><button class="btn primary" data-emb="view">${ic('eye')} ไฟล์สำหรับสมาชิก (index.html)</button><button class="btn" data-emb="full">${ic('settings')} ไฟล์ครบทุกส่วน</button></div></div>
+      <div class="card mt"><h2>${ic('database')} ไฟล์ตั้งค่า ${CONFIG_FILE} (สำหรับเว็บ เช่น GitHub Pages · แนะนำ)</h2>
+        <p class="small" style="margin-top:0">อัปไฟล์นี้ขึ้นโฟลเดอร์เดียวกับ index.html <b>ครั้งเดียว</b> ทุกเครื่องที่เปิดเว็บนั้นจะเชื่อม Google Sheet เดียวกันอัตโนมัติ — อัปเดต index.html เป็นเวอร์ชันใหม่เมื่อไหร่ก็ไม่ต้องฝังที่อยู่ใหม่</p>
+        ${CONFIG_URL ? `<div class="alert ${CONFIG_URL === API.url ? 'ok' : 'warn'} small">${ic(CONFIG_URL === API.url ? 'checkc' : 'alert')}<div>${CONFIG_URL === API.url ? `เว็บนี้มี ${CONFIG_FILE} ที่ชี้มาที่ฐานข้อมูลนี้แล้ว` : `เว็บนี้มี ${CONFIG_FILE} แต่ชี้ไปฐานข้อมูลอื่น: ${esc(CONFIG_URL)}`}</div></div>` : ''}
+        <pre class="post allow-copy" style="max-height:none">${esc(siteConfigText(API.url))}</pre>
+        <button class="btn primary" data-emb="cfg">${ic('download')} ดาวน์โหลด ${CONFIG_FILE}</button></div>` : ''}
       <div class="card mt"><h2>${ic('help')} เคล็ดลับสำหรับมือถือ</h2><ul class="small" style="margin:0;padding-left:20px;line-height:1.9">
         <li>ปักหมุดลิงก์ไว้ในกลุ่ม LINE หรือประกาศของกลุ่ม สมาชิกกดได้ตลอด</li>
         <li>เพิ่มไปที่หน้าจอหลัก: iPhone (Safari) กด <kbd>แชร์</kbd> → <kbd>เพิ่มไปยังหน้าจอโฮม</kbd> · Android (Chrome) กด <kbd>⋮</kbd> → <kbd>เพิ่มลงในหน้าจอหลัก</kbd></li>
@@ -3967,7 +3980,7 @@ function applyLinkParams() {
     const db = QS.get('db');
     if (db) {
       const u = normalizeUrl(db);
-      if ((/^https:\/\/script\.google(usercontent)?\.com\/[^\s'"<>]+$/.test(u) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/[^\s'"<>]*$/.test(u)) && u !== API.url) { API.url = u; try { LS.removeItem(LS_INFO); } catch (e) { } }
+      if (validDbUrl(u) && u !== API.url) { API.url = u; try { LS.removeItem(LS_INFO); } catch (e) { } }
     }
   }
   const pg = (GAS && GAS.page) || QS.get('page') || '', sh = (GAS && GAS.share) || QS.get('share') || '';
@@ -3976,7 +3989,25 @@ function applyLinkParams() {
     location.replace('#/' + page + (sh && /^[A-Za-z0-9\-]{1,40}$/.test(sh) ? '?share=' + sh : ''));
   }
 }
+const validDbUrl = u => /^https:\/\/script\.google(usercontent)?\.com\/[^\s'"<>]+$/.test(u) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/[^\s'"<>]*$/.test(u);
+/** อ่าน share-config.json จากเว็บเดียวกัน (ถ้ามี) — ใช้เวลาไม่ถึงวินาที ถ้าอ่านไม่ได้ใช้ค่าที่จำไว้ล่าสุด */
+async function loadSiteConfig() {
+  if (IN_GAS || EMBEDDED_API_URL || !/^https?:$/.test(location.protocol)) return;
+  const cached = LS.getItem(LS_CFG) || '';
+  const ctrl = new AbortController(), tm = setTimeout(() => ctrl.abort(), cached ? 1500 : 4000);
+  try {
+    const res = await fetch(CONFIG_FILE + '?t=' + Date.now(), { cache: 'no-store', signal: ctrl.signal });
+    if (res.status === 404) { CONFIG_URL = ''; LS.removeItem(LS_CFG); return; }
+    const text = await res.text();
+    let url = '';
+    try { const j = JSON.parse(text); url = j.db || j.url || j.api_url || ''; } catch (e) { url = (text.match(/https?:\/\/[^\s"'<>]+/) || [''])[0]; }
+    url = normalizeUrl(String(url));
+    if (validDbUrl(url)) { CONFIG_URL = url; LS.setItem(LS_CFG, url); } else if (!res.ok) CONFIG_URL = cached;
+  } catch (e) { CONFIG_URL = cached; }
+  finally { clearTimeout(tm); }
+}
 async function boot() {
+  await loadSiteConfig();
   applyLinkParams();
   try { const ci = JSON.parse(LS.getItem(LS_INFO) || 'null'); if (ci && ci.url === API.url) S.info = ci.info; } catch (e) { }
   buildShell();
