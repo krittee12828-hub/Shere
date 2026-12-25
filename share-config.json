@@ -1,0 +1,4 @@
+{
+  "db": "https://script.google.com/macros/s/วาง-รหัสเว็บแอปของคุณ/exec",
+  "note": "แก้บรรทัด db ให้เป็น URL เว็บแอป Apps Script ของคุณ (ลงท้ายด้วย /exec) แล้ววางไฟล์นี้ไว้ที่เดียวกับ index.html"
+}
