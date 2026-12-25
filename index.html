@@ -1803,7 +1803,10 @@ function authorize() { getSS_(true); DriveApp.getRootFolder(); CacheService.getS
    ส่วนที่ 1 ดูสถานะการชำระ (ไม่ต้องเข้าสู่ระบบ) · ส่วนที่ 2 ส่วนจัดการของท้าวแชร์
    ข้อมูลทั้งหมดเก็บใน Google Sheet ผ่าน Google Apps Script Web App
    ===================================================================== */
-const APP_VERSION = '2.8.0';
+const APP_VERSION = '2.8.1';
+// Code.gs เวอร์ชันต่ำสุดที่หน้าเว็บนี้ใช้ได้ (หน้าเว็บกับ Code.gs อัปเดตแยกกันได้ ไม่จำเป็นต้องเลขตรงกัน)
+const MIN_BACKEND = '2.7.0';
+const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; };
 // ค่าที่ฝังในไฟล์ (สร้างจากเมนู "ตั้งค่าฐานข้อมูล" → "ไฟล์ HTML พร้อมใช้งาน")
 const EMBEDDED_API_URL = '';
 const EMBEDDED_VIEW_ONLY = false;
@@ -2185,7 +2188,8 @@ async function runChecks(target, url, { detailed = false } = {}) {
   if (ping.app !== 'share-management-system') { items[items.length - 1] = checkItem('err', 'URL นี้ไม่ใช่ระบบวงแชร์', 'ตรวจสอบว่าวางโค้ด Code.gs ของระบบนี้ถูกต้อง'); render(); return result; }
   items[items.length - 1] = checkItem('ok', 'เชื่อมต่อเซิร์ฟเวอร์สำเร็จ', `ใช้เวลาตอบสนอง ${ms.toLocaleString()} ms`); render();
   result.ping = ping;
-  push(checkItem(ping.version === APP_VERSION ? 'ok' : 'warn', 'เวอร์ชันระบบ', `Backend ${esc(ping.version)} / หน้าเว็บ ${APP_VERSION}` + (ping.version !== APP_VERSION ? ' — ควรอัปเดตให้ตรงกัน' : '')));
+  const oldBackend = verCmp(ping.version, MIN_BACKEND) < 0, oldWeb = verCmp(ping.version, APP_VERSION) > 0;
+  push(checkItem(oldBackend || oldWeb ? 'warn' : 'ok', 'เวอร์ชันระบบ', `Backend (Code.gs) ${esc(ping.version)} / หน้าเว็บ ${APP_VERSION}` + (oldBackend ? ` — Code.gs เก่ากว่าที่หน้าเว็บนี้ต้องใช้ (${MIN_BACKEND} ขึ้นไป) วาง Code.gs ใหม่แล้ว Deploy เวอร์ชันใหม่` : oldWeb ? ' — หน้าเว็บเก่ากว่า Code.gs ควรอัปเดตไฟล์หน้าเว็บ (index.html)' : ' — ใช้งานร่วมกันได้')));
   push(checkItem(ping.has_spreadsheet ? 'ok' : 'warn', 'ไฟล์ Google Sheet', ping.has_spreadsheet ? 'พบไฟล์ฐานข้อมูล' : 'ยังไม่มี (ระบบจะสร้างให้อัตโนมัติเมื่อกดติดตั้ง)'));
   const missing = ping.sheets.filter(s => !s.exists || !s.header_ok);
   push(checkItem(ping.initialized ? 'ok' : 'warn', 'การติดตั้งฐานข้อมูล', ping.initialized ? 'ติดตั้งเรียบร้อยแล้ว' : 'ยังไม่ได้ติดตั้ง — กดปุ่ม “ติดตั้งฐานข้อมูล”'));
