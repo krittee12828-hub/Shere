@@ -303,6 +303,7 @@ kbd{background:var(--gray-bg);border:1px solid var(--line);border-bottom-width:2
   table.t.stack tr{background:#fff;border:1px solid var(--line);border-radius:16px;padding:8px 16px;margin-bottom:12px;box-shadow:var(--shadow)}
   table.t.stack td{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:8px 0;border-bottom:1px dashed #edf1f6;text-align:right!important;white-space:normal}
   table.t.stack td:last-child{border-bottom:0}
+  table.t.stack td>.cv{min-width:0;text-align:right}table.t.stack td>.cv .progress{min-width:120px}
   table.t.stack td::before{content:attr(data-label);color:var(--muted);font-size:14px;font-weight:500;text-align:left;flex:none;max-width:45%}
   table.t.stack td[data-label=""]::before{display:none}
   table.t.stack td.actions{justify-content:flex-end;flex-wrap:wrap;padding-top:12px}
@@ -362,7 +363,7 @@ kbd{background:var(--gray-bg);border:1px solid var(--line);border-bottom-width:2
  * =====================================================================
  */
 
-var APP_VERSION = '2.6.0';
+var APP_VERSION = '2.7.0';
 var TZ = 'Asia/Bangkok';
 var MAX_SLIP_BYTES = 4 * 1024 * 1024;
 var PW_ROUNDS = 500;
@@ -531,7 +532,7 @@ function handle_(req) {
       _rows = {}; _sv = null; _fresh = true;   // การบันทึกอ่านข้อมูลจากชีตจริงเสมอ (ไม่ใช้แคช)
       result = spec.fn(data, actor, req);
       commitSheets_();
-      if (!spec.quiet) markChange_();
+      if (!spec.quiet) markChange_(actor);
     } else result = spec.fn(data, actor, req);
     if (ck) { try { var js = JSON.stringify(result); if (js.length < 95000) CacheService.getScriptCache().put(ck, js, CACHE_TTL); } catch (e) { } }
     return { ok: true, data: result, server_time: now_() };
@@ -731,10 +732,12 @@ function stripMoney_(o, keys) { keys.forEach(function (k) { delete o[k]; }); ret
 
 function props_() { return PropertiesService.getScriptProperties(); }
 function lastChange_() { return props_().getProperty('LAST_CHANGE') || ''; }
-function markChange_() {
-  var v = now_() + '#' + Utilities.getUuid().substr(0, 6);
-  props_().setProperty('LAST_CHANGE', v);   // อ่านเร็ว ไม่ต้องเปิดชีต + ทำให้แคชเดิมหมดอายุ
+function markChange_(actor) {
+  var v = now_() + '#' + Utilities.getUuid().substr(0, 6), p = props_();
+  p.setProperty('LAST_CHANGE', v);   // อ่านเร็ว ไม่ต้องเปิดชีต + ทำให้แคชเดิมหมดอายุ — ทุกเครื่องตรวจค่านี้เพื่อรู้ว่ามีข้อมูลใหม่
+  p.setProperty('LAST_ACTOR', str_(actor, 60) || 'ระบบ');
 }
+function lastActor_() { return props_().getProperty('LAST_ACTOR') || ''; }
 function md5hex_(s) { var b = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, s, Utilities.Charset.UTF_8), h = ''; for (var i = 0; i < b.length; i++) { var v = (b[i] + 256) % 256; h += (v < 16 ? '0' : '') + v.toString(16); } return h; }
 function cacheKey_(action, data) { return 'r_' + md5hex_([APP_VERSION, action, JSON.stringify(data), lastChange_(), JSON.stringify(sheetVers_()), today_()].join('|')); }
 function initialized_() {
@@ -1010,13 +1013,13 @@ function apiPing() {
     db_version: c.version || '', display: initialized ? display_() : null
   };
 }
-function apiPulse() { return { last_change: lastChange_(), server_time: now_() }; }
+function apiPulse() { return { last_change: lastChange_(), last_actor: lastActor_(), server_time: now_() }; }
 /** ข้อมูลพื้นฐานสำหรับเปิดหน้าเว็บ (เร็วกว่า ping เพราะไม่ตรวจหัวคอลัมน์ทุกชีต) */
 function apiInfo() {
   if (!initialized_()) { var pg = apiPing(); pg.last_change = ''; return pg; }
   var c;
   try { c = config_(); } catch (e) { props_().deleteProperty('INITIALIZED'); var pg2 = apiPing(); pg2.last_change = ''; return pg2; }
-  return { app: 'share-management-system', version: APP_VERSION, initialized: true, has_spreadsheet: true, system_name: c.system_name || 'ระบบบริหารจัดการวงแชร์', manager_name: c.manager_name || '', display: display_(), last_change: lastChange_(), timezone: TZ, server_time: now_(), app_url: appUrl_(), has_html: hasHtml_() };
+  return { app: 'share-management-system', version: APP_VERSION, initialized: true, has_spreadsheet: true, system_name: c.system_name || 'ระบบบริหารจัดการวงแชร์', manager_name: c.manager_name || '', display: display_(), last_change: lastChange_(), last_actor: lastActor_(), timezone: TZ, server_time: now_(), app_url: appUrl_(), has_html: hasHtml_() };
 }
 
 function apiOverview() {
@@ -1179,8 +1182,16 @@ function apiDashboard() {
   var td = today_(), dueToday = dues.filter(function (x) { return x.due_date === td && x.outstanding > 0; });
   if (dueToday.length) actions.push({ level: 'warning', text: 'ครบกำหนดชำระวันนี้ ' + dueToday.length + ' รายการ', link: 'reminders' });
   shares.forEach(function (s) { if (s.status === 'active' && cur > shareEndPeriod_(s)) actions.push({ level: 'info', text: 'วงแชร์ "' + s.name + '" ครบทุกรอบแล้ว ควรปิดวง', link: 'shares' }); });
+  var ms = rows_('Memberships'), pays = rows_('Payments');
+  var shareRows = actives.map(function (s) {
+    var o = shareOut_(s, ms, pays), d = dues.filter(function (x) { return x.share_id === s.share_id; }), sp = periodStats_(d, 'current');
+    return { share_id: s.share_id, name: s.name, share_type: o.share_type, current_round: o.current_round, total_rounds: o.total_rounds, period: o.open_period, due_date: dueDate_(o.open_period, s.due_day),
+      member_count: o.member_count, paid_members: sp.paid_members, unpaid_members: sp.unpaid_members, due: sp.due, received: sp.received, outstanding: sp.outstanding,
+      overdue_members: Object.keys(d.filter(function (x) { return x.is_overdue; }).reduce(function (a, x) { a[x.member_id] = 1; return a; }, {})).length,
+      payout_now: o.payout_now, live_hands: o.live_hands };
+  }).sort(function (a, b) { return a.due_date < b.due_date ? -1 : 1; });
   return {
-    period: cur, today: td,
+    period: cur, today: td, last_change: lastChange_(), last_actor: lastActor_(), shares: shareRows,
     stats: {
       share_count: shares.length, active_shares: actives.length, closed_shares: shares.filter(function (s) { return s.status === 'closed'; }).length,
       member_count: Object.keys(memberIds).length, due_this_month: st.due, received_this_month: st.received, outstanding_this_month: st.outstanding,
@@ -1792,7 +1803,7 @@ function authorize() { getSS_(true); DriveApp.getRootFolder(); CacheService.getS
    ส่วนที่ 1 ดูสถานะการชำระ (ไม่ต้องเข้าสู่ระบบ) · ส่วนที่ 2 ส่วนจัดการของท้าวแชร์
    ข้อมูลทั้งหมดเก็บใน Google Sheet ผ่าน Google Apps Script Web App
    ===================================================================== */
-const APP_VERSION = '2.7.0';
+const APP_VERSION = '2.8.0';
 // ค่าที่ฝังในไฟล์ (สร้างจากเมนู "ตั้งค่าฐานข้อมูล" → "ไฟล์ HTML พร้อมใช้งาน")
 const EMBEDDED_API_URL = '';
 const EMBEDDED_VIEW_ONLY = false;
@@ -1994,7 +2005,7 @@ function periodOptions(sel, from = -24, to = 12, extra = '') {
 function tableHTML(cols, rows, { empty = 'ไม่พบข้อมูล', foot = '', cls = '' } = {}) {
   if (!rows.length) return `<div class="table-wrap">${emptyHTML(empty)}</div>`;
   const label = h => esc(String(h).replace(/<[^>]*>/g, '').trim());   // ใช้เป็นหัวข้อเมื่อแสดงแบบการ์ดบนมือถือ
-  return `<div class="table-wrap stack"><table class="t stack ${cls}"><thead><tr>${cols.map(c => `<th class="${c.cls || ''}">${c.h}</th>`).join('')}</tr></thead><tbody>${rows.map((r, i) => `<tr>${cols.map(c => `<td class="${c.cls || ''}" data-label="${label(c.h)}">${c.v(r, i)}</td>`).join('')}</tr>`).join('')}</tbody>${foot ? `<tfoot>${foot}</tfoot>` : ''}</table></div>`;
+  return `<div class="table-wrap stack"><table class="t stack ${cls}"><thead><tr>${cols.map(c => `<th class="${c.cls || ''}">${c.h}</th>`).join('')}</tr></thead><tbody>${rows.map((r, i) => `<tr>${cols.map(c => `<td class="${c.cls || ''}" data-label="${label(c.h)}">${/\bactions\b/.test(c.cls || '') ? c.v(r, i) : `<div class="cv">${c.v(r, i)}</div>`}</td>`).join('')}</tr>`).join('')}</tbody>${foot ? `<tfoot>${foot}</tfoot>` : ''}</table></div>`;
 }
 const statCard = (label, value, icon, color = '', sub = '', link = '') => `<div class="stat ${link ? 'link' : ''}" ${link ? `data-go="${esc(link)}"` : ''}><div class="si ${color}">${ic(icon)}</div><div style="min-width:0"><div class="sl">${esc(label)}</div><div class="sv num">${value}</div>${sub ? `<div class="ss">${sub}</div>` : ''}</div></div>`;
 function copyText(t) {
@@ -2332,7 +2343,7 @@ const API = {
   async call(action, data = {}, opt = {}) {
     if (!READS.has(action) || opt.fresh || opt.url) {
       const t0 = Date.now(), d = await this.net(action, data, opt);
-      if (!READS.has(action) && !NOWRITE.has(action)) { S.dirtyAt = t0 + 1; S.ov = null; prefetchManage(1500, true); }   // หลังบันทึกข้อมูล อ่านใหม่จากเซิร์ฟเวอร์เสมอ
+      if (!READS.has(action) && !NOWRITE.has(action)) { S.dirtyAt = t0 + 1; S.myWriteAt = Date.now(); S.ov = null; prefetchManage(1500, true); }   // หลังบันทึกข้อมูล อ่านใหม่จากเซิร์ฟเวอร์เสมอ
       if (READS.has(action)) cachePut(action, data, d, t0);
       return d;
     }
@@ -2634,19 +2645,31 @@ $('#refreshBtn').onclick = async () => { S.dirtyAt = Date.now(); S.lookups = nul
 $('#content').addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g && g.dataset.go && !e.target.closest('button,a,input,select')) goto(g.dataset.go); });
 
 /* ---------- real-time sync (polling) ---------- */
-function startTimers() { clearInterval(S.pulseTimer); S.pulseTimer = setInterval(pulse, 15000); }
+function startTimers() { clearInterval(S.pulseTimer); S.pulseTimer = setInterval(pulse, 10000); }
+/** ตรวจว่ามีเครื่องอื่นบันทึกข้อมูลหรือไม่ (อ่านค่าเล็ก ๆ จากเซิร์ฟเวอร์ ไม่เปิดชีต) แล้วอัปเดตหน้าที่เปิดอยู่ให้อัตโนมัติ */
 async function pulse(baseline) {
   if (!dbReady() || (!baseline && (document.hidden || API.busy))) return;
   try {
     const r = await API.call('pulse', {}, { silent: true });
     if (!baseline && S.lastChange && r.last_change !== S.lastChange) {
+      const mine = Date.now() - (S.myWriteAt || 0) < 20000;
       S.lookups = null; S.ov = null; S.dirtyAt = Date.now(); prefetchManage(2000, true);
       if ($('#modals').children.length) S.stale = true; else refreshPage(true);
+      if (!mine) toast(`ข้อมูลอัปเดตจากเครื่องอื่น${r.last_actor ? ' (' + r.last_actor + ')' : ''} — แสดงข้อมูลล่าสุดแล้ว`, 'ok', 3500);
     }
-    S.lastChange = r.last_change;
+    S.lastChange = r.last_change; S.lastActor = r.last_actor || '';
+    lastChangeLabel();
   } catch (e) { }
 }
+/** ข้อความ "แก้ไขล่าสุด" บนแถบด้านบน */
+function lastChangeLabel() {
+  const t = $('#syncText'); if (!t || !S.lastChange) return;
+  const at = String(S.lastChange).split('#')[0];
+  t.parentElement.title = `ข้อมูลทุกเครื่องมาจาก Google Sheet เดียวกัน · แก้ไขล่าสุด ${fmtDT(at)}${S.lastActor ? ' โดย ' + S.lastActor : ''} · ตรวจข้อมูลใหม่ทุก 10 วินาที`;
+}
 document.addEventListener('visibilitychange', () => { if (!document.hidden) pulse(); });
+window.addEventListener('focus', () => pulse());
+window.addEventListener('online', () => pulse());
 async function lookups(force) { if (!S.lookups || force) S.lookups = await API.call('lookups', {}, { silent: true }); return S.lookups; }
 async function overviewData(force) { if (!S.ov || force) S.ov = await API.call('overview', {}, { silent: true }); return S.ov; }
 
@@ -2906,6 +2929,7 @@ PAGES.status = {
         ${statCard('ชำระแล้ว (รอบนี้)', `${paidN}/${curRows.length} คน`, 'checkc', 'green')}
         ${statCard('ยังไม่ชำระ (รอบนี้)', `${curRows.length - paidN} คน`, 'alert', curRows.length - paidN ? 'red' : 'green')}</div>
       ${s.payment_channel || s.conditions ? `<div class="alert info small mt allow-copy">${ic('wallet')}<div>${s.payment_channel ? `<b>ช่องทางการชำระเงิน:</b> ${esc(s.payment_channel)}` : ''}${s.conditions ? `${s.payment_channel ? '<br>' : ''}<b>เงื่อนไข:</b> <span style="white-space:pre-line">${esc(s.conditions)}</span>` : ''}</div></div>` : ''}
+      ${!VIEW_ONLY && API.token ? `<div class="row mt" style="justify-content:flex-end"><a class="btn sm" href="#/share?id=${esc(s.share_id)}">${ic('settings')} จัดการวงนี้</a><a class="btn sm" href="#/payments?share=${esc(s.share_id)}&period=open&tab=all">${ic('check')} บันทึกการชำระวงนี้</a></div>` : ''}
       ${d.post ? `<div class="card mt"><div class="card-head"><h2>${esc(s.name)} · งวดที่ ${d.post.round_no}</h2><span class="small muted">ครบกำหนด ${fmtDate(d.post.due_date)}</span></div>${money_on ? postSumHTML(d.post, s) : ''}${handsHTML(d.post, money_on)}</div>` : ''}
       <div class="card mt"><div class="card-head"><h2>สถานะรอบ ${fmtPeriod(cur)}</h2><span class="small muted">${esc(s.name)}</span></div>
       ${curRows.length ? tableHTML([
@@ -2989,27 +3013,41 @@ PAGES.dashboard = {
     const d = await API.call('dashboard'); configCache().catch(() => { });
     if (!ctx.alive()) return;
     const s = d.stats;
-    el.innerHTML = `${hostedNotEmbedded() ? embedWarnHTML() : ''}<div class="hero"><div><h2>ภาพรวมการจัดการวงแชร์</h2><p>รอบเดือน ${fmtPeriod(d.period)} · ข้อมูล ณ ${fmtDate(d.today)}</p></div>
-        <div class="row"><button class="btn pink" data-act="record">${ic('plus')} บันทึกการชำระ</button><a class="btn" style="background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.25)" href="#/shares?new=1">${ic('layers')} สร้างวงใหม่</a></div></div>
+    const lastAt = String(d.last_change || '').split('#')[0];
+    el.innerHTML = `${hostedNotEmbedded() ? embedWarnHTML() : ''}<div class="hero"><div><h2>ภาพรวมการจัดการวงแชร์</h2><p>งวดปัจจุบันของแต่ละวง · ข้อมูล ณ ${fmtDate(d.today)}${lastAt ? ` · แก้ไขล่าสุด ${fmtDT(lastAt)}${d.last_actor ? ' โดย ' + esc(d.last_actor) : ''}` : ''}</p>
+          <p class="small" style="opacity:.85;margin-top:4px">${ic('database')} ทุกเครื่องเห็นข้อมูลชุดเดียวกันจาก Google Sheet · อัปเดตอัตโนมัติทุก 10 วินาที</p></div>
+        <div class="row"><button class="btn pink" data-act="record">${ic('plus')} บันทึกการชำระ</button><a class="btn" style="background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.25)" href="#/shares?new=1">${ic('layers')} สร้างวงใหม่</a><a class="btn" style="background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.25)" href="#/links">${ic('link')} เปิดบนเครื่องอื่น</a></div></div>
       <div class="stats">
         ${statCard('จำนวนวงแชร์', s.share_count, 'layers', '', `กำลังดำเนินการ ${s.active_shares} · ปิดแล้ว ${s.closed_shares}`, 'shares')}
-        ${statCard('จำนวนสมาชิก', s.member_count, 'users', 'pink', '', 'members')}
-        ${statCard('ยอดที่ต้องเรียกเก็บเดือนนี้', baht(s.due_this_month), 'calendar')}
-        ${statCard('ได้รับแล้ว (เดือนนี้)', baht(s.received_this_month), 'checkc', 'green', 'สะสม ' + baht(s.received_total))}
-        ${statCard('ยังไม่ได้รับ (เดือนนี้)', baht(s.outstanding_this_month), 'wallet', 'red', 'ค้างสะสม ' + baht(s.outstanding_total))}
-        ${statCard('สมาชิกที่ชำระแล้ว', s.paid_members + ' คน', 'checkc', 'green', 'เดือนนี้', 'payments?tab=paid')}
-        ${statCard('สมาชิกที่ยังไม่ชำระ', s.unpaid_members + ' คน', 'alert', 'red', 'เดือนนี้', 'payments?tab=unpaid')}
+        ${statCard('จำนวนสมาชิก', s.member_count, 'users', 'pink', 'ที่อยู่ในวงที่ดำเนินการ', 'members')}
+        ${statCard('ยอดที่ต้องเรียกเก็บ (งวดปัจจุบัน)', baht(s.due_this_month), 'calendar', '', '', 'payments?tab=all')}
+        ${statCard('ได้รับแล้ว (งวดปัจจุบัน)', baht(s.received_this_month), 'checkc', 'green', 'สะสม ' + baht(s.received_total), 'payments?tab=paid')}
+        ${statCard('ยังไม่ได้รับ (งวดปัจจุบัน)', baht(s.outstanding_this_month), 'wallet', 'red', 'ค้างสะสม ' + baht(s.outstanding_total), 'payments?tab=unpaid')}
+        ${statCard('สมาชิกที่ชำระแล้ว', s.paid_members + ' คน', 'checkc', 'green', 'งวดปัจจุบัน', 'payments?tab=paid')}
+        ${statCard('สมาชิกที่ยังไม่ชำระ', s.unpaid_members + ' คน', 'alert', 'red', 'งวดปัจจุบัน', 'payments?tab=unpaid')}
         ${statCard('รายการเกินกำหนด', s.overdue_count + ' รายการ', 'clock', 'orange', baht(s.overdue_amount), 'payments?tab=overdue&period=all')}
       </div>
+      <div class="card mt"><div class="card-head"><h2>สรุปรายวง · งวดปัจจุบัน</h2><a class="small" href="#/shares">ดูวงแชร์ทั้งหมด</a></div>
+        ${tableHTML([
+          { h: 'วงแชร์', v: r => `<a href="#/share?id=${esc(r.share_id)}"><b>${esc(r.name)}</b></a>${r.share_type === 'interest' ? '<div class="tiny muted">แชร์ดอก · รอรับ ' + r.live_hands + ' มือ</div>' : ''}` },
+          { h: 'งวด', v: r => `${r.current_round}/${r.total_rounds}<div class="tiny muted">${fmtPeriod(r.period, true)}</div>`, cls: 'nowrap' },
+          { h: 'ครบกำหนด', v: r => fmtDate(r.due_date), cls: 'nowrap' },
+          { h: 'ชำระแล้ว', v: r => `<b>${r.paid_members}/${r.member_count}</b> คน${r.overdue_members ? ` <span class="chip overdue" style="font-size:12px">เกินกำหนด ${r.overdue_members}</span>` : ''}<div class="progress" style="margin-top:4px;height:6px"><i style="width:${r.member_count ? Math.round(r.paid_members / r.member_count * 100) : 0}%"></i></div>`, cls: 'nowrap' },
+          { h: 'ได้รับ / ยอดเก็บ', v: r => `${baht(r.received)} / ${baht(r.due)}`, cls: 'right num nowrap' },
+          { h: 'ยอดรับงวดนี้', v: r => r.share_type === 'interest' ? `<b style="color:var(--pink-3)">${baht(r.payout_now)}</b>` : '<span class="muted">-</span>', cls: 'right num nowrap' },
+          { h: '', v: r => `<a class="btn sm" href="#/payments?share=${esc(r.share_id)}&period=open&tab=all" title="บันทึกการชำระของวงนี้">${ic('check')}</a> <a class="btn sm" href="#/status?share=${esc(r.share_id)}" title="ดูหน้าสมาชิก">${ic('eye')}</a>`, cls: 'actions' }
+        ], d.shares || [], { empty: 'ยังไม่มีวงที่กำลังดำเนินการ' })}</div>
       <div class="layout-2 mt">
-        <div class="card"><div class="card-head"><h2>สรุปการชำระเงินรายเดือน</h2><span class="muted small">6 เดือนล่าสุด</span></div>${monthChart(d.chart)}</div>
+        <div class="card"><div class="card-head"><h2>สรุปการชำระเงินรายเดือน</h2><span class="muted small">6 เดือนล่าสุด</span></div>${monthChart(d.chart)}
+          <div class="row small mt-s" style="gap:6px"><span class="muted">ดูรายการเดือน:</span>${d.chart.map(c => `<a class="tag" href="#/payments?period=${esc(c.period)}&tab=all">${fmtPeriod(c.period, true)}</a>`).join('')}</div></div>
         <div class="card"><h2>เรื่องที่ต้องดำเนินการ</h2>${d.actions.length ? d.actions.map(a => `<div class="notif ${esc(a.level)}" data-go="${esc(a.link)}"><div class="ni">${ic(a.level === 'danger' ? 'alert' : a.level === 'warning' ? 'clock' : 'bell')}</div><div class="grow small">${esc(a.text)}</div></div>`).join('') : emptyHTML('ไม่มีเรื่องที่ต้องดำเนินการ', 'checkc')}</div>
       </div>
       <div class="card mt"><div class="card-head"><h2>รายการเกินกำหนดชำระ</h2><a class="small" href="#/reminders">ไปหน้าติดตาม/ทวงถาม</a></div>
-        ${tableHTML([{ h: 'สมาชิก', v: r => `<b>${esc(r.member_name)}</b><div class="tiny muted">${esc(r.member_phone)}</div>` }, { h: 'วงแชร์', v: r => esc(r.share_name) }, { h: 'รอบ/เดือน', v: r => `${r.round_no} · ${fmtPeriod(r.period, true)}` }, { h: 'ครบกำหนด', v: r => fmtDate(r.due_date), cls: 'nowrap' }, { h: 'คงค้าง', v: r => `<b class="num" style="color:var(--red)">${baht(r.outstanding)}</b>`, cls: 'right' }, { h: 'สถานะ', v: r => chip(r.status) },
+        ${tableHTML([{ h: 'สมาชิก', v: r => `<a href="#" data-member="${esc(r.member_id)}"><b>${esc(r.member_name)}</b></a><div class="tiny muted">${esc(r.member_phone)}</div>` }, { h: 'วงแชร์', v: r => `<a href="#/share?id=${esc(r.share_id)}">${esc(r.share_name)}</a>` }, { h: 'รอบ/เดือน', v: r => `${r.round_no} · ${fmtPeriod(r.period, true)}` }, { h: 'ครบกำหนด', v: r => fmtDate(r.due_date), cls: 'nowrap' }, { h: 'คงค้าง', v: r => `<b class="num" style="color:var(--red)">${baht(r.outstanding)}</b>`, cls: 'right' }, { h: 'สถานะ', v: r => chip(r.status) },
           { h: '', v: r => `<button class="btn sm" data-rec="${esc(r.key)}">${ic('plus')} บันทึกชำระ</button> <button class="btn sm" data-remind="${esc(r.key)}">${ic('send')}</button>`, cls: 'actions' }], d.overdue, { empty: 'ไม่มีรายการเกินกำหนด 🎉' })}</div>`;
     el.onclick = e => {
       if (e.target.closest('[data-act=record]')) return recordPaymentModal({});
+      const mb = e.target.closest('[data-member]'); if (mb) { e.preventDefault(); return memberDetailModal(mb.dataset.member); }
       const r = e.target.closest('[data-rec]'); if (r) return recordPaymentModal(d.overdue.find(x => x.key === r.dataset.rec));
       const m = e.target.closest('[data-remind]'); if (m) return reminderModal([d.overdue.find(x => x.key === m.dataset.remind)], 'single');
     };
@@ -3529,7 +3567,7 @@ PAGES.payments = {
   title: 'บันทึกและตรวจสอบการชำระเงิน', sec: 'manage',
   async render(el, ctx) {
     const f = filt('payments', { tab: 'all', share: '', period: 'open', q: '' });
-    if (!ctx.silent) { if (ctx.params.tab) f.tab = ctx.params.tab; if (ctx.params.period) f.period = ctx.params.period; }
+    if (!ctx.silent) { if (ctx.params.tab) f.tab = ctx.params.tab; if (ctx.params.period) f.period = ctx.params.period; if (ctx.params.share !== undefined) f.share = ctx.params.share; }
     const [d, lk] = await Promise.all([API.call('paymentBoard', { share_id: f.share, period: f.period }), lookups()]);
     if (!ctx.alive()) return;
     S.board = d;
@@ -3907,6 +3945,7 @@ PAGES.links = {
         ${shares.length ? `<div class="mt">${sharePick}</div>${linkRow('share', `${ic('layers')} เปิดวงนี้โดยตรง`, 'ส่งในกลุ่ม LINE ของวง สมาชิกกดแล้วเห็นสถานะ/รายการมือของวงนั้นทันที', L.make('view=1&share=' + encodeURIComponent(f.share)))}` : ''}
       </div>
       <div class="card mt"><h2>${ic('settings')} ส่วนที่ 2 · ท้าวแชร์ / ผู้ช่วย</h2>
+        ${linkRow('dash', `${ic('grid')} แดชบอร์ดท้าวแชร์`, 'เปิดตรงไปที่แดชบอร์ด (ใส่รหัสครั้งแรกในแต่ละเครื่อง ติ๊ก “จดจำ” แล้วไม่ต้องใส่อีก 30 วัน) · ข้อมูลตรงกันทุกเครื่องและอัปเดตเองทุก 10 วินาที', L.make('page=dashboard'))}
         ${linkRow('full', `${ic('settings')} ระบบครบทุกส่วน`, 'เปิดได้หลายเครื่อง (มือถือ/คอมพิวเตอร์) ส่วนจัดการต้องใส่รหัสทุกเครื่อง · บันทึกพร้อมกันหลายเครื่องได้ ระบบกันข้อมูลชนกันให้', L.make(''))}
       </div>` : ''}
       ${L.kind !== 'gas' ? `<div class="card mt"><h2>${ic('link')} ทำลิงก์ Apps Script (แนะนำ · ทำครั้งเดียว)</h2>
@@ -3985,7 +4024,7 @@ function applyLinkParams() {
   }
   const pg = (GAS && GAS.page) || QS.get('page') || '', sh = (GAS && GAS.share) || QS.get('share') || '';
   if ((pg || sh) && (!location.hash || location.hash === '#')) {
-    const page = PAGES[pg] && PAGES[pg].sec === 'view' ? pg : 'status';
+    const page = PAGES[pg] && (PAGES[pg].sec === 'view' || (!VIEW_ONLY && PAGES[pg].sec === 'manage')) ? pg : 'status';
     location.replace('#/' + page + (sh && /^[A-Za-z0-9\-]{1,40}$/.test(sh) ? '?share=' + sh : ''));
   }
 }
