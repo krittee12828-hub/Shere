@@ -209,6 +209,29 @@ pre.code{background:#0f1834;color:#d7e0ff;padding:14px;border-radius:14px;overfl
 .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:14.5px;color:var(--muted);margin-top:8px}.legend i{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:6px;vertical-align:-1px}
 .login-wrap{max-width:480px;margin:30px auto}.login-wrap .card{padding:30px}
 .steps{counter-reset:s;list-style:none;padding:0;margin:0}
+/* นำเข้าสมาชิก */
+.imp-steps{display:flex;gap:8px;margin:0 0 18px;flex-wrap:wrap}
+.imp-steps span{flex:1;min-width:120px;display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:12px;background:var(--gray-bg);color:#667085;font-weight:600;font-size:15px}
+.imp-steps span b{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:#fff;font-size:14px}
+.imp-steps span.on{background:var(--navy);color:#fff}.imp-steps span.on b{color:var(--navy)}
+.imp-steps span.done{background:var(--green-bg);color:var(--green)}
+.imp-grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:16px}
+.imp-card{border:1.5px solid var(--line,#e4e7ec);border-radius:16px;padding:16px 18px;background:#fff}
+.imp-card h3{margin:0 0 4px;color:var(--navy);display:flex;align-items:center;gap:8px;font-size:18px}
+.imp-card .btn{margin:4px 6px 4px 0}
+.imp-def{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-end;background:var(--lb);border-radius:14px;padding:12px 16px;margin-bottom:16px}
+.imp-def .field{margin:0;min-width:160px}.imp-def .field.hands{min-width:110px;max-width:130px}
+.drop{display:flex;align-items:center;justify-content:center;gap:10px;border:2px dashed var(--lb-2);border-radius:14px;padding:18px;text-align:center;cursor:pointer;color:var(--navy);font-weight:600;background:#f8fbff;transition:.15s}
+.drop:hover,.drop.over{background:var(--lb);border-color:var(--blue)}
+.drop input{display:none}
+#impText{min-height:150px;font-size:15px;white-space:pre;overflow-x:auto}
+.imp-sum{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.chip.imp-new{background:var(--green-bg);color:var(--green)}.chip.imp-update{background:var(--lb);color:var(--blue)}
+.chip.imp-skip,.chip.imp-exists{background:var(--gray-bg);color:#667085}.chip.imp-error{background:var(--red-bg);color:var(--red)}
+.chip.imp-join{background:var(--pink);color:var(--pink-3)}
+tr.imp-err td{background:#fff7f7}
+@media (max-width:820px){.imp-grid{grid-template-columns:1fr}}
+@media (max-width:600px){.imp-steps{gap:6px}.imp-steps span{min-width:0;padding:6px 8px;font-size:13.5px;gap:5px}.imp-steps span b{width:22px;height:22px;font-size:12.5px}}
 .steps li{counter-increment:s;position:relative;padding:0 0 18px 50px}
 .steps li::before{content:counter(s);position:absolute;left:0;top:0;width:34px;height:34px;border-radius:50%;background:var(--navy);color:#fff;display:grid;place-items:center;font-weight:700;font-size:15px}
 .steps li>b{display:block;color:var(--navy);font-size:17px}
@@ -310,7 +333,8 @@ kbd{background:var(--gray-bg);border:1px solid var(--line);border-bottom-width:2
  *   ส่วนที่ 1  ดูสถานะการชำระ — สำหรับสมาชิกในวง เปิดดูได้โดยไม่ต้องเข้าสู่ระบบ (ไม่เปิดเผยเบอร์โทร/LINE)
  *   ส่วนที่ 2  ส่วนจัดการของท้าวแชร์ — สร้างวง สมาชิก บันทึกการชำระ รายงาน ตั้งค่า
  *              ต้องใส่รหัสส่วนจัดการ (มี 2 รหัส ตรวจที่เซิร์ฟเวอร์ เก็บเฉพาะค่า Hash)
- *  - ผลการอ่านข้อมูลถูกเก็บในแคช (CacheService) จนกว่าข้อมูลจะเปลี่ยน เพื่อให้ตอบสนองเร็ว
+ *  - ผลการอ่านข้อมูลและข้อมูลรายชีตถูกเก็บในแคช (CacheService) จนกว่าข้อมูลจะเปลี่ยน เพื่อให้ตอบสนองเร็ว
+ *    (ไม่ต้องเปิด Google Sheet ทุกครั้งที่อ่าน) · แก้ข้อมูลในชีตโดยตรงได้ ระบบจะล้างแคชให้เอง (onEdit)
  *
  *  วิธีติดตั้งโดยย่อ
  *   1) สร้าง Google Sheet ใหม่ > ส่วนขยาย > Apps Script > วางโค้ดนี้ทั้งหมด > บันทึก
@@ -321,12 +345,13 @@ kbd{background:var(--gray-bg);border:1px solid var(--line);border-bottom-width:2
  * =====================================================================
  */
 
-var APP_VERSION = '2.3.0';
+var APP_VERSION = '2.4.0';
 var TZ = 'Asia/Bangkok';
 var MAX_SLIP_BYTES = 4 * 1024 * 1024;
 var PW_ROUNDS = 500;
 var TOKEN_HOURS = 12, REMEMBER_DAYS = 30;
 var CACHE_TTL = 600; // วินาที (แคชผลการอ่าน ล้างอัตโนมัติเมื่อมีการบันทึกข้อมูล)
+var SHEET_CACHE_TTL = 3600; // วินาที (แคชข้อมูลรายชีต ล้างอัตโนมัติเมื่อชีตนั้นถูกแก้ไข ทั้งจากระบบและการแก้ในชีตโดยตรง)
 // รหัสส่วนจัดการเริ่มต้น 2 รหัส (ดูรหัสได้ในคู่มือ) — เก็บเฉพาะค่า Hash ไม่มีรหัสจริงในโค้ด เปลี่ยนได้ในเมนูตั้งค่าระบบ
 var DEFAULT_PASSWORDS = [
   { salt: 'share-pw1-v2', hash: '818a972ca238811c9719e96cfab91519524910283d82956a4e6f98819dca509a' },
@@ -381,6 +406,7 @@ var ACTIONS = {
   setMemberStatus: { fn: apiSetMemberStatus, write: true },
   deleteMember: { fn: apiDeleteMember, write: true },
   importMembers: { fn: apiImportMembers, write: true },
+  previewImport: { fn: apiPreviewImport },
   saveMembership: { fn: apiSaveMembership, write: true },
   removeMembership: { fn: apiRemoveMembership, write: true },
   paymentBoard: { fn: apiPaymentBoard },
@@ -414,9 +440,10 @@ function json_(obj) { return ContentService.createTextOutput(JSON.stringify(obj)
 
 var _rows = {};
 var _ssCache = null;
+var _sv = null, _dirty = {}, _fresh = false;
 
 function handle_(req) {
-  _rows = {}; _ssCache = null;
+  _rows = {}; _ssCache = null; _sv = null; _dirty = {}; _fresh = false;
   var lock = null;
   try {
     var spec = ACTIONS[req && req.action];
@@ -435,8 +462,9 @@ function handle_(req) {
     if (spec.write) {
       lock = LockService.getScriptLock();
       if (!lock.tryLock(25000)) fail('ระบบกำลังบันทึกข้อมูลอื่นอยู่ กรุณาลองใหม่อีกครั้ง', 503);
-      _rows = {};
+      _rows = {}; _sv = null; _fresh = true;   // การบันทึกอ่านข้อมูลจากชีตจริงเสมอ (ไม่ใช้แคช)
       result = spec.fn(data, actor, req);
+      commitSheets_();
       if (!spec.quiet) markChange_();
     } else result = spec.fn(data, actor, req);
     if (ck) { try { var js = JSON.stringify(result); if (js.length < 95000) CacheService.getScriptCache().put(ck, js, CACHE_TTL); } catch (e) { } }
@@ -469,18 +497,81 @@ function sheet_(name) {
 }
 function rows_(name) {
   if (_rows[name]) return _rows[name];
-  var sh = sheet_(name), cols = SCHEMA[name], last = sh.getLastRow(), out = [];
-  if (last > 1) {
-    var vals = sh.getRange(2, 1, last - 1, cols.length).getDisplayValues();
-    for (var i = 0; i < vals.length; i++) {
-      if (!vals[i][0]) continue;
-      var o = { _row: i + 2 };
-      for (var j = 0; j < cols.length; j++) o[cols[j]] = vals[i][j];
-      out.push(o);
+  var cols = SCHEMA[name], packed = _fresh ? null : sheetCacheGet_(name), out = [];
+  if (!packed) {
+    packed = [];
+    var sh = sheet_(name), last = sh.getLastRow();
+    if (last > 1) {
+      var vals = sh.getRange(2, 1, last - 1, cols.length).getDisplayValues();
+      for (var i = 0; i < vals.length; i++) if (vals[i][0]) { vals[i].unshift(i + 2); packed.push(vals[i]); }
     }
+    if (!_fresh) sheetCachePut_(name, packed);
+  }
+  for (var r = 0; r < packed.length; r++) {
+    var o = { _row: packed[r][0] };
+    for (var j = 0; j < cols.length; j++) o[cols[j]] = packed[r][j + 1] == null ? '' : packed[r][j + 1];
+    out.push(o);
   }
   _rows[name] = out;
   return out;
+}
+/* ---------- แคชข้อมูลรายชีต: ไม่ต้องเปิด Google Sheet ทุกครั้ง (เร็วขึ้นมาก) ----------
+ * แต่ละชีตมี "เวอร์ชัน" เก็บใน ScriptProperties (SV) — เมื่อชีตถูกบันทึก เวอร์ชันจะเปลี่ยน แคชเดิมจึงไม่ถูกใช้อีก */
+function sheetVers_() {
+  if (_sv) return _sv;
+  try { _sv = JSON.parse(props_().getProperty('SV') || '{}') || {}; } catch (e) { _sv = {}; }
+  return _sv;
+}
+function newVer_() { return Date.now().toString(36) + Math.floor(Math.random() * 1679616).toString(36); }
+function sheetKey_(name) { return 's_' + APP_VERSION + '_' + name + '_' + (sheetVers_()[name] || '0'); }
+function sheetCacheGet_(name) {
+  try {
+    var c = CacheService.getScriptCache(), k = sheetKey_(name), n = c.get(k);
+    if (n === null || n === undefined) return null;
+    n = +n; if (!n) return [];
+    var keys = []; for (var i = 0; i < n; i++) keys.push(k + '_' + i);
+    var got = c.getAll(keys), js = '';
+    for (var j = 0; j < n; j++) { if (got[keys[j]] == null) return null; js += got[keys[j]]; }
+    return JSON.parse(js);
+  } catch (e) { return null; }
+}
+function sheetCachePut_(name, packed) {
+  try {
+    var js = JSON.stringify(packed), size = 30000, n = Math.ceil(js.length / size), k = sheetKey_(name), o = {};
+    if (n > 80) return;   // ข้อมูลใหญ่มาก ไม่เก็บแคช
+    for (var i = 0; i < n; i++) o[k + '_' + i] = js.substr(i * size, size);
+    var c = CacheService.getScriptCache();
+    if (n) c.putAll(o, SHEET_CACHE_TTL);
+    c.put(k, String(packed.length ? n : 0), SHEET_CACHE_TTL);
+  } catch (e) { }
+}
+/** หลังบันทึก: เปลี่ยนเวอร์ชันชีตที่ถูกแก้ แล้วเก็บข้อมูลล่าสุดลงแคชทันที (การอ่านครั้งถัดไปไม่ต้องเปิดชีต) */
+function commitSheets_() {
+  var names = Object.keys(_dirty); if (!names.length) return;
+  var p = props_(), cur = {};
+  try { cur = JSON.parse(p.getProperty('SV') || '{}') || {}; } catch (e) { cur = {}; }
+  names.forEach(function (n) { cur[n] = newVer_(); });
+  p.setProperty('SV', JSON.stringify(cur));
+  _sv = cur;
+  names.forEach(function (n) {
+    if (!_rows[n] || _dirty[n] === 'all') return;
+    sheetCachePut_(n, _rows[n].map(function (o) { return [o._row].concat(SCHEMA[n].map(function (c) { return dispVal_(o[c]); })); }));
+  });
+  _dirty = {};
+}
+function dispVal_(v) { var s = cellVal_(v); return s.charAt(0) === "'" && /^'[=+\-@]/.test(s) ? s.substr(1) : s; }
+function bumpAllSheets_() { Object.keys(SCHEMA).forEach(function (n) { _dirty[n] = 'all'; }); }
+/** ล้างแคชทั้งหมด (ใช้เมื่อแก้ไขชีตโดยตรงแล้วข้อมูลในหน้าเว็บไม่เปลี่ยน) */
+function clearDataCache() { _dirty = {}; bumpAllSheets_(); commitSheets_(); markChange_(); }
+/** ทำงานอัตโนมัติเมื่อมีคนแก้ไขข้อมูลในชีตโดยตรง → ล้างแคชของชีตนั้น ให้หน้าเว็บเห็นข้อมูลใหม่ทันที */
+function onEdit(e) {
+  try {
+    var name = e && e.range ? e.range.getSheet().getName() : '';
+    _dirty = {}; _rows = {}; _sv = null;
+    if (SCHEMA[name]) _dirty[name] = 'all'; else bumpAllSheets_();
+    commitSheets_();
+    props_().setProperty('LAST_CHANGE', now_() + '#' + Utilities.getUuid().substr(0, 6));
+  } catch (x) { }
 }
 function cellVal_(v) {
   if (v === null || v === undefined) return '';
@@ -495,7 +586,7 @@ function insert_(name, obj) {
   var rng = sh.getRange(r, 1, 1, cols.length);
   rng.setNumberFormat('@');
   rng.setValues([toRow_(name, obj)]);
-  obj._row = r;
+  obj._row = r; if (!_dirty[name]) _dirty[name] = 1;
   if (_rows[name]) _rows[name].push(obj);
   return obj;
 }
@@ -504,7 +595,20 @@ function save_(name, obj) {
   var sh = sheet_(name);
   if (sh.getRange(obj._row, 1).getDisplayValues()[0][0] !== obj[SCHEMA[name][0]]) fail('ข้อมูลในชีตถูกเปลี่ยนตำแหน่งระหว่างบันทึก กรุณาลองใหม่', 409);
   sh.getRange(obj._row, 1, 1, SCHEMA[name].length).setValues([toRow_(name, obj)]);
+  if (!_dirty[name]) _dirty[name] = 1;
   return obj;
+}
+/** เพิ่มหลายแถวในครั้งเดียว (เร็วกว่าเพิ่มทีละแถวมาก) */
+function insertMany_(name, objs) {
+  if (!objs.length) return objs;
+  var sh = sheet_(name), cols = SCHEMA[name], r = sh.getLastRow() + 1, need = r + objs.length - 1;
+  if (need > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), need - sh.getMaxRows() + 100);
+  var rng = sh.getRange(r, 1, objs.length, cols.length);
+  rng.setNumberFormat('@');
+  rng.setValues(objs.map(function (o) { return toRow_(name, o); }));
+  objs.forEach(function (o, i) { o._row = r + i; if (_rows[name]) _rows[name].push(o); });
+  if (!_dirty[name]) _dirty[name] = 1;
+  return objs;
 }
 function findById_(name, id) {
   if (!id) return null;
@@ -564,10 +668,9 @@ function lastChange_() { return props_().getProperty('LAST_CHANGE') || ''; }
 function markChange_() {
   var v = now_() + '#' + Utilities.getUuid().substr(0, 6);
   props_().setProperty('LAST_CHANGE', v);   // อ่านเร็ว ไม่ต้องเปิดชีต + ทำให้แคชเดิมหมดอายุ
-  try { setConfig_('last_change', v); } catch (e) { }
 }
 function md5hex_(s) { var b = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, s, Utilities.Charset.UTF_8), h = ''; for (var i = 0; i < b.length; i++) { var v = (b[i] + 256) % 256; h += (v < 16 ? '0' : '') + v.toString(16); } return h; }
-function cacheKey_(action, data) { return 'r_' + md5hex_([APP_VERSION, action, JSON.stringify(data), lastChange_(), today_()].join('|')); }
+function cacheKey_(action, data) { return 'r_' + md5hex_([APP_VERSION, action, JSON.stringify(data), lastChange_(), JSON.stringify(sheetVers_()), today_()].join('|')); }
 function initialized_() {
   if (props_().getProperty('INITIALIZED') === 'yes') return true;
   var ss = getSS_(false), ok = !!(ss && ss.getSheetByName('Config') && config_().initialized === 'yes');
@@ -865,7 +968,7 @@ function apiSetup(d) {
   }
   props_().deleteProperty('INITIALIZED');
   var created = ensureSheets_(ss);
-  _rows = {};
+  _rows = {}; bumpAllSheets_();
   var t = now_();
   [['system_name', 'ระบบบริหารจัดการวงแชร์'], ['manager_name', str_(d.manager_name, 60) || 'ท้าวแชร์'], ['version', APP_VERSION], ['setup_at', t], ['timezone', TZ],
   ['reminder_days_before', '3'], ['reminder_template', DEFAULT_TEMPLATE], ['last_change', t]].forEach(function (kv) { if (!findBy_('Config', 'key', kv[0])) setConfig_(kv[0], kv[1]); });
@@ -1023,15 +1126,92 @@ function apiSaveMember(d, actor) {
   audit_(actor, isNew ? 'CREATE_MEMBER' : 'UPDATE_MEMBER', 'member', o.member_id, str_(d.reason, 500), before, o);
   return { member_id: o.member_id };
 }
-function apiImportMembers(d, actor) {
-  var list = Array.isArray(d.rows) ? d.rows.slice(0, 500) : [];
+/* ---------- นำเข้าสมาชิกแบบกลุ่ม (ตรวจสอบก่อน → บันทึกครั้งเดียว) ----------
+ * rows: [{ name, phone, line_id, note, share (ชื่อวงหรือรหัสวง), hands }]
+ * share_id / hands: วงและจำนวนมือเริ่มต้นสำหรับทุกแถว · on_duplicate: 'skip' (ค่าเริ่มต้น) | 'update' */
+function normPhone_(v) {
+  var p = str_(v, 30).replace(/[\s\-().]/g, '');
+  if (/^\+66\d{8,9}$/.test(p)) p = '0' + p.substr(3);
+  if (/^[689]\d{8}$/.test(p)) p = '0' + p;          // Excel ตัดเลข 0 ข้างหน้าออก
+  return p;
+}
+function planImport_(d) {
+  var list = Array.isArray(d.rows) ? d.rows : [];
   if (!list.length) fail('ไม่พบข้อมูลสำหรับนำเข้า');
-  var ok = [], errors = [];
+  if (list.length > 500) fail('นำเข้าได้ครั้งละไม่เกิน 500 รายการ (พบ ' + list.length + ' รายการ)');
+  var update = d.on_duplicate === 'update';
+  var shares = rows_('Shares'), byName = {}, byId = {};
+  shares.forEach(function (x) { byId[x.share_id] = x; if (x.status !== 'closed') byName[x.name.trim()] = x; });
+  var defShare = null;
+  if (d.share_id) { defShare = byId[d.share_id]; if (!defShare) fail('ไม่พบวงแชร์ที่เลือก', 404); if (defShare.status === 'closed') fail('วงแชร์ที่เลือกปิดแล้ว'); }
+  var defHands = d.hands ? intIn_(d.hands, 1, 500, 'จำนวนมือเริ่มต้น') : 1;
+  var members = {}; rows_('Members').forEach(function (m) { if (m.status !== 'deleted') members[m.name] = m; });
+  var used = {}, count = {}, inShare = {};
+  rows_('Memberships').forEach(function (x) { if (x.status !== 'active') return; used[x.share_id] = (used[x.share_id] || 0) + num_(x.hands); count[x.share_id] = (count[x.share_id] || 0) + 1; inShare[x.share_id + '|' + x.member_id] = 1; });
+  var seen = {}, plan = [];
   list.forEach(function (r, i) {
-    try { apiSaveMember({ name: r.name, phone: r.phone, line_id: r.line_id, note: r.note }, actor); ok.push(str_(r.name)); }
-    catch (e) { errors.push({ row: i + 1, error: e.userMessage || String(e) }); }
+    r = r || {};
+    var o = { row: +r.row || i + 1, name: str_(r.name, 120).replace(/\s+/g, ' '), phone: normPhone_(r.phone), line_id: str_(r.line_id, 60), note: str_(r.note, 500), action: '', join: '', hands: 0, message: '' };
+    function err(m) { o.action = 'error'; o.message = m; plan.push(o); }
+    if (!o.name) return err('ไม่มีชื่อ');
+    if (seen[o.name]) return err('ชื่อซ้ำกับแถวที่ ' + seen[o.name] + ' ในไฟล์');
+    seen[o.name] = o.row;
+    if (o.phone && !/^[0-9+]{6,20}$/.test(o.phone)) return err('เบอร์โทรไม่ถูกต้อง: ' + str_(r.phone, 30));
+    var ex = members[o.name];
+    o.member_id = ex ? ex.member_id : '';
+    if (ex) {
+      var changed = update && ((o.phone && o.phone !== ex.phone) || (o.line_id && o.line_id !== ex.line_id) || (o.note && o.note !== ex.note));
+      o.action = changed ? 'update' : 'exists';
+      if (!changed) o.message = 'มีชื่อนี้ในระบบแล้ว';
+    } else o.action = 'new';
+    var shareTxt = str_(r.share, 120), sh = defShare;
+    if (shareTxt) { sh = byName[shareTxt] || byId[shareTxt] || null; if (!sh) return err('ไม่พบวงแชร์ชื่อ "' + shareTxt + '" (หรือวงปิดแล้ว)'); if (sh.status === 'closed') return err('วงแชร์ "' + sh.name + '" ปิดแล้ว'); }
+    if (sh) {
+      var h = r.hands === '' || r.hands == null ? defHands : Number(String(r.hands).replace(/[^\d.]/g, ''));
+      if (!isFinite(h) || Math.floor(h) !== h || h < 1 || h > 500) return err('จำนวนมือไม่ถูกต้อง: ' + r.hands);
+      if (ex && ex.status !== 'active') { o.message = (o.message ? o.message + ' · ' : '') + 'สมาชิกถูกระงับ จึงไม่เพิ่มเข้าวง'; }
+      else if (ex && inShare[sh.share_id + '|' + ex.member_id]) { o.message = (o.message ? o.message + ' · ' : '') + 'อยู่ในวง ' + sh.name + ' แล้ว'; }
+      else {
+        var left = num_(sh.total_hands) - (used[sh.share_id] || 0);
+        if (h > left) return err('วง ' + sh.name + ' เหลือว่าง ' + Math.max(0, left) + ' มือ');
+        if ((count[sh.share_id] || 0) + 1 > num_(sh.member_limit)) return err('วง ' + sh.name + ' สมาชิกครบ ' + sh.member_limit + ' คนแล้ว');
+        used[sh.share_id] = (used[sh.share_id] || 0) + h; count[sh.share_id] = (count[sh.share_id] || 0) + 1;
+        o.join = sh.name; o.share_id = sh.share_id; o.hands = h;
+      }
+    }
+    if (o.action === 'exists' && !o.join) o.action = 'skip';
+    plan.push(o);
   });
-  return { imported: ok.length, errors: errors };
+  var sum = { total: plan.length, new: 0, update: 0, join: 0, skip: 0, error: 0 };
+  plan.forEach(function (o) { if (o.action === 'new') sum.new++; else if (o.action === 'update') sum.update++; else if (o.action === 'skip') sum.skip++; else if (o.action === 'error') sum.error++; if (o.join && o.action !== 'error') sum.join++; });
+  return { plan: plan, summary: sum, members: members };
+}
+function apiPreviewImport(d) { var p = planImport_(d); return { rows: p.plan.map(function (o) { var c = {}; for (var k in o) if (k !== 'member_id' && k !== 'share_id') c[k] = o[k]; return c; }), summary: p.summary }; }
+function apiImportMembers(d, actor) {
+  var p = planImport_(d), t = now_(), newMem = [], newMs = [], logs = [], errors = [];
+  function log(action, entity, id, before, after) { logs.push({ log_id: uid_('L'), timestamp: t, actor: actor || 'ระบบ', action: action, entity: entity, entity_id: id, reason: 'นำเข้าสมาชิก', before: before ? JSON.stringify(clean_(before)) : '', after: after ? JSON.stringify(clean_(after)) : '' }); }
+  p.plan.forEach(function (o) {
+    if (o.action === 'error') { errors.push({ row: o.row, name: o.name, error: o.message }); return; }
+    var mid = o.member_id;
+    if (o.action === 'new') {
+      var m = { member_id: uid_('U'), name: o.name, phone: o.phone, line_id: o.line_id, note: o.note, status: 'active', created_at: t, updated_at: t };
+      newMem.push(m); mid = m.member_id; log('CREATE_MEMBER', 'member', mid, null, m);
+    } else if (o.action === 'update') {
+      var ex = p.members[o.name], before = clean_(ex);
+      if (o.phone) ex.phone = o.phone; if (o.line_id) ex.line_id = o.line_id; if (o.note) ex.note = o.note;
+      ex.updated_at = t; save_('Members', ex); log('UPDATE_MEMBER', 'member', ex.member_id, before, ex);
+    }
+    if (o.join) {
+      var ms = { membership_id: uid_('MS'), share_id: o.share_id, member_id: mid, hands: o.hands, status: 'active', joined_at: t, updated_at: t };
+      newMs.push(ms); log('ADD_MEMBERSHIP', 'membership', ms.membership_id, null, ms);
+    }
+  });
+  insertMany_('Members', newMem);
+  insertMany_('Memberships', newMs);
+  var s = p.summary;
+  logs.push({ log_id: uid_('L'), timestamp: t, actor: actor || 'ระบบ', action: 'IMPORT_MEMBERS', entity: 'member', entity_id: '', reason: 'นำเข้าสมาชิก ' + s.total + ' แถว', before: '', after: JSON.stringify({ new: s.new, update: s.update, join: s.join, skip: s.skip, error: s.error }) });
+  insertMany_('AuditLog', logs);
+  return { imported: s.new, updated: s.update, joined: s.join, skipped: s.skip, errors: errors, summary: s };
 }
 function apiSetMemberStatus(d, actor) {
   var m = memberOr404_(d.member_id), status = str_(d.status);
@@ -1284,6 +1464,7 @@ function apiSaveDisplay(d, actor) {
 }
 
 function apiSystemCheck() {
+  bumpAllSheets_();   // ตรวจสอบระบบ = ล้างแคชข้อมูลทั้งหมดด้วย
   var ping = apiPing(), ss = getSS_(false), counts = {};
   Object.keys(SCHEMA).forEach(function (n) { try { counts[n] = rows_(n).length; } catch (e) { counts[n] = -1; } });
   var writeOk = false, writeMsg = '';
@@ -1292,7 +1473,7 @@ function apiSystemCheck() {
   try { var fid = config_().slip_folder_id; if (fid) { folderMsg = DriveApp.getFolderById(fid).getName(); folderOk = true; } else folderMsg = 'ยังไม่มีโฟลเดอร์ (จะสร้างอัตโนมัติเมื่อแนบหลักฐานครั้งแรก)'; } catch (e) { folderMsg = 'เข้าถึงโฟลเดอร์ไม่ได้: ' + (e.message || e); }
   return { ping: ping, spreadsheet: ss ? { name: ss.getName(), url: ss.getUrl(), id: ss.getId() } : null, counts: counts, write_test: { ok: writeOk, message: writeMsg }, slip_folder: { ok: folderOk, message: folderMsg } };
 }
-function apiRepair(d, actor) { var created = ensureSheets_(getSS_(false)); _rows = {}; syncProps_(); audit_(actor, 'REPAIR_DATABASE', 'system', '', '', null, { created: created }); return { created: created, ping: apiPing() }; }
+function apiRepair(d, actor) { var created = ensureSheets_(getSS_(false)); _rows = {}; bumpAllSheets_(); syncProps_(); audit_(actor, 'REPAIR_DATABASE', 'system', '', '', null, { created: created }); return { created: created, ping: apiPing() }; }
 function apiBackup(d, actor) {
   var ss = getSS_(false), name = 'สำรองข้อมูลวงแชร์ ' + Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HHmm');
   var copy = DriveApp.getFileById(ss.getId()).makeCopy(name);
@@ -1332,13 +1513,13 @@ function authorize() { getSS_(true); DriveApp.getRootFolder(); CacheService.getS
    ส่วนที่ 1 ดูสถานะการชำระ (ไม่ต้องเข้าสู่ระบบ) · ส่วนที่ 2 ส่วนจัดการของท้าวแชร์
    ข้อมูลทั้งหมดเก็บใน Google Sheet ผ่าน Google Apps Script Web App
    ===================================================================== */
-const APP_VERSION = '2.3.0';
+const APP_VERSION = '2.4.0';
 // ค่าที่ฝังในไฟล์ (สร้างจากเมนู "ตั้งค่าฐานข้อมูล" → "ไฟล์ HTML พร้อมใช้งาน")
 const EMBEDDED_API_URL = '';
 const EMBEDDED_VIEW_ONLY = false;
 // สำเนาไฟล์ต้นฉบับ ใช้สร้างไฟล์พร้อมใช้งาน
 const PRISTINE_HTML = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
-const LS_URL = 'shareApp.apiUrl', LS_ACTOR = 'shareApp.actor', LS_ME = 'shareApp.me', LS_TOKEN = 'shareApp.manageToken', LS_CACHE = 'shareApp.cache', LS_INFO = 'shareApp.info';
+const LS_URL = 'shareApp.apiUrl', LS_ACTOR = 'shareApp.actor', LS_ME = 'shareApp.me', LS_TOKEN = 'shareApp.manageToken', LS_CACHE = 'shareApp.cache', LS_INFO = 'shareApp.info', LS_REM = 'shareApp.remember';
 
 /* ---------- ป้องกันการเปิดเครื่องมือนักพัฒนา (F12) / คลิกขวา / ดูซอร์สโค้ด / คัดลอกโค้ด ---------- */
 (function protect() {
@@ -1400,6 +1581,7 @@ const ICONS = {
   lock:'<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
   key:'<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/>',
   list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+  table:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/>',
   link:'<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
   msg:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>'
 };
@@ -1436,7 +1618,7 @@ const TXSTATUS = { confirmed: 'บันทึกแล้ว', void: 'ยกเ
 const SHSTATUS = { active: 'กำลังดำเนินการ', suspended: 'ระงับชั่วคราว', closed: 'ปิดวงแล้ว' };
 const USTATUS = { active: 'ใช้งาน', inactive: 'ระงับ' };
 const chip = (st, map = STATUS) => `<span class="chip ${esc(st)}">${esc(map[st] || st)}</span>`;
-const ACTION_TH = { SETUP: 'ติดตั้งระบบ', UNLOCK: 'เข้าส่วนจัดการ', SET_PASSWORDS: 'เปลี่ยนรหัสส่วนจัดการ', RESET_PASSWORDS: 'คืนค่ารหัสส่วนจัดการ', UPDATE_DISPLAY: 'ตั้งค่าการแสดงผลหน้าสมาชิก', UNLOCK_FAIL: 'กรอกรหัสส่วนจัดการผิด', SET_PIN: 'ตั้ง/เปลี่ยนรหัสส่วนจัดการ', REMOVE_PIN: 'ยกเลิกรหัสส่วนจัดการ', RECORD_PAYMENT: 'บันทึกการชำระเงิน', EDIT_PAYMENT: 'แก้ไขรายการชำระ', VOID_PAYMENT: 'ยกเลิกรายการชำระ', CREATE_SHARE: 'สร้างวงแชร์', UPDATE_SHARE: 'แก้ไขวงแชร์', SHARE_STATUS_ACTIVE: 'เปิดใช้งานวงแชร์', SHARE_STATUS_SUSPENDED: 'ระงับวงแชร์ชั่วคราว', SHARE_STATUS_CLOSED: 'ปิดวงแชร์', CREATE_MEMBER: 'เพิ่มสมาชิก', UPDATE_MEMBER: 'แก้ไขข้อมูลสมาชิก', ACTIVATE_MEMBER: 'เปิดใช้งานสมาชิก', DEACTIVATE_MEMBER: 'ระงับสมาชิก', DELETE_MEMBER: 'ลบสมาชิก', ADD_MEMBERSHIP: 'เพิ่มสมาชิกเข้าวง', UPDATE_MEMBERSHIP: 'แก้ไขจำนวนมือ', REMOVE_MEMBERSHIP: 'นำสมาชิกออกจากวง', LOG_REMINDER: 'ส่งข้อความทวงถาม', UPDATE_CONFIG: 'แก้ไขค่าระบบ', REPAIR_DATABASE: 'ซ่อมแซมฐานข้อมูล', BACKUP: 'สำรองข้อมูล' };
+const ACTION_TH = { SETUP: 'ติดตั้งระบบ', UNLOCK: 'เข้าส่วนจัดการ', SET_PASSWORDS: 'เปลี่ยนรหัสส่วนจัดการ', RESET_PASSWORDS: 'คืนค่ารหัสส่วนจัดการ', UPDATE_DISPLAY: 'ตั้งค่าการแสดงผลหน้าสมาชิก', UNLOCK_FAIL: 'กรอกรหัสส่วนจัดการผิด', SET_PIN: 'ตั้ง/เปลี่ยนรหัสส่วนจัดการ', REMOVE_PIN: 'ยกเลิกรหัสส่วนจัดการ', RECORD_PAYMENT: 'บันทึกการชำระเงิน', EDIT_PAYMENT: 'แก้ไขรายการชำระ', VOID_PAYMENT: 'ยกเลิกรายการชำระ', CREATE_SHARE: 'สร้างวงแชร์', UPDATE_SHARE: 'แก้ไขวงแชร์', SHARE_STATUS_ACTIVE: 'เปิดใช้งานวงแชร์', SHARE_STATUS_SUSPENDED: 'ระงับวงแชร์ชั่วคราว', SHARE_STATUS_CLOSED: 'ปิดวงแชร์', CREATE_MEMBER: 'เพิ่มสมาชิก', UPDATE_MEMBER: 'แก้ไขข้อมูลสมาชิก', ACTIVATE_MEMBER: 'เปิดใช้งานสมาชิก', DEACTIVATE_MEMBER: 'ระงับสมาชิก', DELETE_MEMBER: 'ลบสมาชิก', ADD_MEMBERSHIP: 'เพิ่มสมาชิกเข้าวง', UPDATE_MEMBERSHIP: 'แก้ไขจำนวนมือ', REMOVE_MEMBERSHIP: 'นำสมาชิกออกจากวง', LOG_REMINDER: 'ส่งข้อความทวงถาม', UPDATE_CONFIG: 'แก้ไขค่าระบบ', REPAIR_DATABASE: 'ซ่อมแซมฐานข้อมูล', BACKUP: 'สำรองข้อมูล', IMPORT_MEMBERS: 'นำเข้าสมาชิก' };
 const FIELD_TH = { amount: 'จำนวนเงิน', round_no: 'รอบ', period: 'รอบเดือน', status: 'สถานะ', note: 'หมายเหตุ', channel: 'ช่องทาง', name: 'ชื่อ', hands: 'จำนวนมือ', total_hands: 'จำนวนมือทั้งหมด', amount_per_hand: 'เงินต่อมือ', due_day: 'วันชำระ', start_period: 'เดือนเริ่มต้น', total_rounds: 'จำนวนรอบ', member_limit: 'จำนวนสมาชิก', payment_channel: 'ช่องทางชำระ', conditions: 'เงื่อนไข', phone: 'โทรศัพท์', line_id: 'LINE ID', email: 'อีเมล', username: 'ชื่อผู้ใช้', manager_id: 'ท้าวแชร์', permissions: 'สิทธิ์', reject_reason: 'เหตุผลปฏิเสธ', confirmed_at: 'วันที่ยืนยัน', edit_count: 'จำนวนครั้งที่แก้ไข', system_name: 'ชื่อระบบ', reminder_days_before: 'แจ้งเตือนล่วงหน้า (วัน)', reminder_template: 'ข้อความแจ้งเตือน', manager_name: 'ชื่อท้าวแชร์', paid_at: 'วันเวลาที่ชำระ', recorded_by: 'ผู้บันทึก' };
 
 class AppError extends Error { constructor(m, code) { super(m); this.code = code; } }
@@ -1848,7 +2030,7 @@ const API = {
   async call(action, data = {}, opt = {}) {
     if (!READS.has(action) || opt.fresh || opt.url) {
       const t0 = Date.now(), d = await this.net(action, data, opt);
-      if (!READS.has(action) && !NOWRITE.has(action)) S.dirtyAt = t0 + 1;   // หลังบันทึกข้อมูล อ่านใหม่จากเซิร์ฟเวอร์เสมอ
+      if (!READS.has(action) && !NOWRITE.has(action)) { S.dirtyAt = t0 + 1; prefetchManage(1500, true); }   // หลังบันทึกข้อมูล อ่านใหม่จากเซิร์ฟเวอร์เสมอ
       if (READS.has(action)) cachePut(action, data, d, t0);
       return d;
     }
@@ -1887,7 +2069,7 @@ const API = {
     setSync('ok');
     if (!j.ok) {
       if (j.code === 401 && action !== 'unlock') {
-        API.token = ''; CACHE.forEach((v, k) => { if (!PERSIST.has(k.split('|')[1])) CACHE.delete(k); });
+        API.token = ''; dropManageCache();
         buildShell();
         if (!opt.noRedirect && PAGES[S.page] && (PAGES[S.page].sec === 'manage' || PAGES[S.page].sec === 'setup')) setTimeout(() => refreshPage(), 0);
       }
@@ -1899,7 +2081,7 @@ const API = {
 /* ---------- แคชข้อมูลในเครื่อง (เพื่อให้เปิดหน้าได้ทันที) ---------- */
 const READS = new Set(['info', 'overview', 'shareStatus', 'memberStatus', 'dashboard', 'lookups', 'listShares', 'getShare', 'listMembers', 'memberDetail', 'paymentBoard', 'listReminders', 'auditLog', 'getConfig', 'getDisplay', 'txHistory']);
 const PERSIST = new Set(['info', 'overview', 'shareStatus', 'memberStatus']);   // ข้อมูลสาธารณะเท่านั้นที่เก็บข้ามการเปิดไฟล์
-const NOWRITE = new Set(['ping', 'pulse', 'unlock', 'lock', 'report', 'getSlip', 'exportAll', 'systemCheck']);
+const NOWRITE = new Set(['ping', 'pulse', 'unlock', 'lock', 'report', 'getSlip', 'exportAll', 'systemCheck', 'previewImport']);
 const CACHE = new Map();
 const cacheKey = (action, data) => API.url + '|' + action + '|' + JSON.stringify(data || {});
 function cachePut(action, data, d, t) {
@@ -1912,12 +2094,35 @@ function persistCache() {
   persistTm = setTimeout(() => {
     try {
       const o = {};
-      CACHE.forEach((v, k) => { if (PERSIST.has(k.split('|')[1]) && v.s.length < 200000) o[k] = { t: v.t, s: v.s }; });
-      localStorage.setItem(LS_CACHE, JSON.stringify(o));
+      // ข้อมูลส่วนจัดการเก็บข้ามการเปิดไฟล์เฉพาะเมื่อเลือก "จดจำในเครื่องนี้" (เครื่องของท้าวแชร์เอง)
+      const keepManage = API.token && localStorage.getItem(LS_REM) === '1';
+      CACHE.forEach((v, k) => { const a = k.split('|')[1]; if ((PERSIST.has(a) || (keepManage && READS.has(a))) && v.s.length < 300000) o[k] = { t: v.t, s: v.s }; });
+      try { localStorage.setItem(LS_CACHE, JSON.stringify(o)); }
+      catch (e) { Object.keys(o).forEach(k => { if (!PERSIST.has(k.split('|')[1])) delete o[k]; }); localStorage.setItem(LS_CACHE, JSON.stringify(o)); }   // พื้นที่ไม่พอ → เก็บเฉพาะข้อมูลสาธารณะ
     } catch (e) { }
   }, 400);
 }
 (function loadCache() { try { const o = JSON.parse(localStorage.getItem(LS_CACHE) || '{}'); Object.keys(o).forEach(k => CACHE.set(k, { t: 1, s: o[k].s })); } catch (e) { } })();
+function dropManageCache() {
+  CACHE.forEach((v, k) => { if (!PERSIST.has(k.split('|')[1])) CACHE.delete(k); });
+  localStorage.removeItem(LS_REM); persistCache();
+}
+/* โหลดหน้าที่น่าจะเปิดต่อไว้ล่วงหน้า (เบื้องหลัง) — กดเมนูแล้วขึ้นทันที */
+const PREFETCH = () => [['dashboard', {}], ['lookups', {}], ['listMembers', {}], ['listShares', {}], ['paymentBoard', { share_id: '', period: bkkPeriod() }], ['listReminders', { share_id: '' }], ['getConfig', {}], ['getDisplay', {}]];
+let pfTm;
+function prefetchManage(delay = 700, onlyCached = false) {
+  clearTimeout(pfTm);
+  pfTm = setTimeout(() => {
+    if (!API.token || !dbReady() || document.hidden) return;
+    const q = PREFETCH().filter(([a, d]) => { const h = CACHE.get(cacheKey(a, d)); return h ? (h.t <= S.dirtyAt || Date.now() - h.t > 60000) : !onlyCached; });
+    const run = () => {
+      const j = q.shift(); if (!j || !API.token) return;
+      const t0 = Date.now();
+      API.net(j[0], j[1], { silent: true, noRedirect: true }).then(d => cachePut(j[0], j[1], d, t0)).catch(() => { q.length = 0; }).finally(run);
+    };
+    run(); run();
+  }, delay);
+}
 let bgTm;
 function bgUpdated() {   // ข้อมูลใหม่จากเซิร์ฟเวอร์ต่างจากที่แสดงอยู่ → แสดงผลใหม่แบบเงียบ
   clearTimeout(bgTm);
@@ -2025,6 +2230,7 @@ async function renderPage(silent) {
     el.onclick = ev => { if (ev.target.closest('[data-act=retry]')) renderPage(false); };
   }
   done();
+  if (page.sec === 'manage' && ctx.alive()) prefetchManage();
 }
 function refreshPage(silent) { if (S.page) return renderPage(!!silent); }
 function notReadyHTML() {
@@ -2053,7 +2259,7 @@ function renderUnlock(el, ctx) {
       try {
         const name = $('#actorIn').value.trim(); if (name) localStorage.setItem(LS_ACTOR, name);
         const r = await API.call('unlock', { password: $('#pwIn').value, actor: name, remember: $('#rememberIn').checked }, { noRedirect: true });
-        API.token = r.token; S.dirtyAt = Date.now(); buildShell(); toast('เข้าสู่ส่วนจัดการระบบแล้ว'); refreshPage();
+        API.token = r.token; S.dirtyAt = Date.now(); localStorage.setItem(LS_REM, $('#rememberIn').checked ? '1' : ''); buildShell(); toast('เข้าสู่ส่วนจัดการระบบแล้ว'); refreshPage();
       } catch (err) { errBox(err.message, f); $('#pwIn').select(); }
     });
   };
@@ -2061,12 +2267,12 @@ function renderUnlock(el, ctx) {
 }
 $('#lockBtn').onclick = async () => {
   try { await API.call('lock', {}, { silent: true, noRedirect: true }); } catch (e) { }
-  API.token = ''; CACHE.forEach((v, k) => { if (!PERSIST.has(k.split('|')[1])) CACHE.delete(k); });
+  API.token = ''; dropManageCache();
   buildShell(); toast('ล็อกส่วนจัดการแล้ว'); refreshPage();
 };
 $('#menuBtn').onclick = () => document.body.classList.toggle('nav-open');
 $('#overlay').onclick = () => document.body.classList.remove('nav-open');
-$('#refreshBtn').onclick = async () => { await refreshInfo(); refreshPage(); };
+$('#refreshBtn').onclick = async () => { S.dirtyAt = Date.now(); S.lookups = null; await refreshInfo(); refreshPage(); };
 $('#content').addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g && g.dataset.go && !e.target.closest('button,a,input,select')) goto(g.dataset.go); });
 
 /* ---------- real-time sync (polling) ---------- */
@@ -2076,7 +2282,7 @@ async function pulse(baseline) {
   try {
     const r = await API.call('pulse', {}, { silent: true });
     if (!baseline && S.lastChange && r.last_change !== S.lastChange) {
-      S.lookups = null; S.ov = null; S.dirtyAt = Date.now();
+      S.lookups = null; S.ov = null; S.dirtyAt = Date.now(); prefetchManage(2000, true);
       if ($('#modals').children.length) S.stale = true; else refreshPage(true);
     }
     S.lastChange = r.last_change;
@@ -2359,7 +2565,7 @@ PAGES.share = {
       <div class="card mt"><div class="tabs">${[['members', 'สมาชิกในวง', d.members.length], ['matrix', 'ตารางการชำระรายรอบ', ''], ['history', 'ประวัติวงแชร์', d.history.length]].map(t => `<button class="tab ${f.tab === t[0] ? 'active' : ''}" data-tab="${t[0]}">${t[1]}${t[2] !== '' ? `<span class="badge">${t[2]}</span>` : ''}</button>`).join('')}</div><div id="shareTab"></div></div>`;
     const tab = $('#shareTab');
     if (f.tab === 'members') {
-      tab.innerHTML = `${canEdit ? `<div class="row mb"><button class="btn primary sm" data-act="addm">${ic('plus')} เพิ่มสมาชิกเข้าวง</button><span class="small muted">มือว่าง ${s.total_hands - s.hands_used} มือ · รับสมาชิกได้อีก ${s.member_limit - s.member_count} คน</span></div>` : ''}
+      tab.innerHTML = `${canEdit ? `<div class="row mb"><button class="btn primary sm" data-act="addm">${ic('plus')} เพิ่มสมาชิกเข้าวง</button><button class="btn sm" data-act="importm">${ic('upload')} นำเข้ารายชื่อเข้าวงนี้</button><span class="small muted">มือว่าง ${s.total_hands - s.hands_used} มือ · รับสมาชิกได้อีก ${s.member_limit - s.member_count} คน</span></div>` : ''}
         ${tableHTML([{ h: 'สมาชิก', v: m => `<b>${esc(m.name)}</b><div class="tiny muted">${esc(m.phone)}</div>` }, { h: 'จำนวนมือ', v: m => m.hands + ' มือ', cls: 'center' }, { h: 'ยอดต่อรอบ', v: m => baht(m.monthly), cls: 'right num' }, { h: 'ชำระแล้วสะสม', v: m => baht(m.paid_total), cls: 'right num' }, { h: 'ค้างชำระ', v: m => `<b style="color:${m.outstanding ? 'var(--red)' : 'var(--green)'}">${baht(m.outstanding)}</b>`, cls: 'right num' }, { h: 'สถานะ', v: m => chip(m.member_status, USTATUS) },
           { h: '', v: m => `${canEdit ? `<button class="btn sm" data-act="rec" data-id="${esc(m.member_id)}" title="บันทึกการชำระ">${ic('plus')}</button> ` : ''}<button class="btn sm" data-act="mdetail" data-id="${esc(m.member_id)}" title="ประวัติ">${ic('eye')}</button>${canEdit ? ` <button class="btn sm" data-act="hands" data-id="${esc(m.membership_id)}">${ic('edit')} มือ</button> <button class="btn sm danger" data-act="removem" data-id="${esc(m.membership_id)}" title="นำออก">${ic('trash')}</button>` : ''}`, cls: 'actions' }],
           d.members, { empty: 'ยังไม่มีสมาชิกในวงนี้', foot: d.members.length ? `<tr><td>รวม ${d.members.length} คน</td><td class="center">${s.hands_used} มือ</td><td class="right">${baht(s.monthly_expected)}</td><td class="right">${baht(d.members.reduce((t, m) => t + m.paid_total, 0))}</td><td class="right">${baht(d.members.reduce((t, m) => t + m.outstanding, 0))}</td><td></td><td></td></tr>` : '' })}`;
@@ -2374,6 +2580,7 @@ PAGES.share = {
       if (a === 'mdetail') memberDetailModal(b.dataset.id);
       if (a === 'rec') recordPaymentModal({ share_id: s.share_id, member_id: b.dataset.id });
       if (a === 'addm') membershipForm(s, d.members);
+      if (a === 'importm') importModal({ share_id: s.share_id });
       if (a === 'hands') membershipForm(s, d.members, d.members.find(x => x.membership_id === b.dataset.id));
       if (a === 'removem') {
         const ms = d.members.find(x => x.membership_id === b.dataset.id);
@@ -2418,7 +2625,7 @@ PAGES.members = {
       <select class="input" data-f="share">${opt('', 'ทุกวงแชร์', f.share)}${lk.shares.map(s => opt(s.share_id, s.name, f.share)).join('')}</select>
       <select class="input" data-f="debt">${opt('', 'ทุกยอด', f.debt)}${opt('debt', 'มียอดค้างชำระ', f.debt)}${opt('overdue', 'มีรายการเกินกำหนด', f.debt)}</select>
       <select class="input" data-f="status">${opt('', 'ทุกสถานะ', f.status)}${Object.entries(USTATUS).map(([k, v]) => opt(k, v, f.status)).join('')}</select>
-      <button class="btn" data-act="import">${ic('upload')} นำเข้า CSV</button><button class="btn primary" data-act="add">${ic('plus')} เพิ่มสมาชิก</button></div>
+      <button class="btn" data-act="import">${ic('upload')} นำเข้า / แม่แบบ</button><button class="btn primary" data-act="add">${ic('plus')} เพิ่มสมาชิก</button></div>
       <div class="small muted mb">ทั้งหมด ${list.length} คน · แสดง ${rows.length} คน · ยอดค้างรวม ${baht(rows.reduce((t, m) => t + m.outstanding, 0))}</div>
       ${tableHTML([
         { h: 'ชื่อสมาชิก', v: m => `<b>${esc(m.name)}</b>${m.note ? `<div class="tiny muted">${esc(m.note)}</div>` : ''}` },
@@ -2463,26 +2670,180 @@ function memberForm(m, after) {
     }
   });
 }
-function importModal() {
-  formModal({
-    title: 'นำเข้าสมาชิกจากไฟล์ CSV', size: 'lg', okText: 'นำเข้าข้อมูล',
-    body: `<div class="alert info small">${ic('file')}<div>รูปแบบคอลัมน์ (มีแถวหัวตารางหรือไม่ก็ได้): <b>ชื่อ, เบอร์โทร, LINE ID, หมายเหตุ</b> · บันทึกจาก Excel เป็น “CSV UTF-8” <a href="#" id="csvTpl">ดาวน์โหลดไฟล์ตัวอย่าง</a></div></div>
-      <div class="field"><label>เลือกไฟล์ CSV</label><input class="input" type="file" accept=".csv,text/csv" id="csvFile"></div>
-      <div class="field"><label>หรือวางข้อมูล CSV</label><textarea class="input" id="csvText" style="min-height:120px;font-family:monospace" placeholder="สมชาย ใจดี,0812345678,somchai_line,"></textarea></div><div id="csvPrev" class="small muted"></div>`,
-    async submit(v, mm) {
-      const rows = parseCSV($('#csvText', mm.el).value).filter(r => !/^ชื่อ$|^name$/i.test((r[0] || '').trim())).map(r => ({ name: (r[0] || '').trim(), phone: (r[1] || '').trim(), line_id: (r[2] || '').trim(), note: (r[3] || '').trim() }));
-      if (!rows.length) throw new Error('ไม่พบข้อมูลสำหรับนำเข้า');
-      const r = await API.call('importMembers', { rows });
-      $('.modal-b', mm.el).innerHTML = `<div class="alert ${r.errors.length ? 'warn' : 'ok'}">${ic('checkc')}<div>นำเข้าสำเร็จ ${r.imported} รายการ${r.errors.length ? ` · ผิดพลาด ${r.errors.length} รายการ` : ''}</div></div>${r.errors.map(x => `<div class="small">แถวที่ ${x.row}: ${esc(x.error)}</div>`).join('')}`;
-      $('[data-ok]', mm.el).remove(); S.lookups = null; refreshPage(true);
-    },
-    onOpen(mm) {
-      const prev = () => { const n = parseCSV($('#csvText', mm.el).value).filter(r => !/^ชื่อ$|^name$/i.test((r[0] || '').trim())).length; $('#csvPrev', mm.el).textContent = n ? `พบข้อมูล ${n} รายการ` : ''; };
-      $('#csvText', mm.el).oninput = prev;
-      $('#csvFile', mm.el).onchange = e => { const f = e.target.files[0]; if (!f) return; const fr = new FileReader(); fr.onload = () => { $('#csvText', mm.el).value = String(fr.result).replace(/^\uFEFF/, ''); prev(); }; fr.readAsText(f, 'utf-8'); };
-      $('#csvTpl', mm.el).onclick = e => { e.preventDefault(); download('ตัวอย่างนำเข้าสมาชิก.csv', '\uFEFFชื่อ,เบอร์โทร,LINE ID,หมายเหตุ\nสมชาย ใจดี,0812345678,somchai_line,\n', 'text/csv;charset=utf-8'); };
+/* ===================== นำเข้าสมาชิก + สร้างแม่แบบ ===================== */
+const IMP_HEAD = ['ชื่อ-นามสกุล', 'เบอร์โทร', 'LINE ID', 'หมายเหตุ', 'ชื่อวงแชร์', 'จำนวนมือ'];
+const IMP_KEYS = ['name', 'phone', 'line_id', 'note', 'share', 'hands'];
+const IMP_MATCH = [['share', /วง|share|circle/i], ['hands', /มือ|hand/i], ['phone', /เบอร์|โทร|phone|tel|mobile/i], ['line_id', /line|ไลน์/i], ['note', /หมายเหตุ|note|remark/i], ['name', /ชื่อ|name|สมาชิก/i]];
+const IMP_ACT = { new: 'เพิ่มใหม่', update: 'อัปเดตข้อมูล', exists: 'มีอยู่แล้ว', skip: 'ข้าม (มีอยู่แล้ว)', error: 'ผิดพลาด' };
+/** แปลงตาราง (array of arrays) เป็นรายการสมาชิก — รู้จักหัวตารางภาษาไทย/อังกฤษ ถ้าไม่มีหัวตารางใช้ลำดับคอลัมน์ตามแม่แบบ */
+function importRows(aoa) {
+  aoa = (aoa || []).map(r => (r || []).map(c => String(c ?? '').replace(/[\t\r\n]+/g, ' ').trim()));
+  const first = aoa.findIndex(r => r.some(Boolean));
+  if (first < 0) return [];
+  const hm = {};
+  aoa[first].forEach((h, i) => { if (!h || h.length > 30) return; const m = IMP_MATCH.find(([k, re]) => !(k in hm) && re.test(h)); if (m) hm[m[0]] = i; });
+  const hasHead = 'name' in hm || Object.keys(hm).length >= 2;
+  if (hasHead && !('name' in hm)) { const used = Object.values(hm); hm.name = [0, 1, 2, 3, 4, 5].find(i => !used.includes(i)); }
+  const map = hasHead ? hm : Object.fromEntries(IMP_KEYS.map((k, i) => [k, i]));
+  const out = [];
+  aoa.forEach((r, i) => {
+    if (i < first || (hasHead && i === first)) return;
+    const o = { row: i + 1 };
+    IMP_KEYS.forEach(k => { o[k] = map[k] == null ? '' : (r[map[k]] || ''); });
+    o.name = o.name.replace(/^\s*(\d{1,3}\s*[.)\-:]|[•*\-])\s*/, '').trim();   // ตัดเลขลำดับ เช่น "1. สมชาย" (รายชื่อจาก LINE)
+    if (!o.name && !o.phone && !o.line_id && !o.note) return;                 // แถวว่างของแม่แบบ
+    out.push(o);
+  });
+  return out;
+}
+function textToAoa(t) {
+  t = String(t || '').replace(/^\uFEFF/, '');
+  if (t.includes('\t')) return t.split(/\r?\n/).map(l => l.split('\t'));
+  if (t.includes(',')) return parseCSV(t);
+  return t.split(/\r?\n/).map(l => [l]);
+}
+const aoaToTsv = aoa => aoa.map(r => r.map(c => String(c ?? '').replace(/[\t\r\n]+/g, ' ')).join('\t')).join('\n').replace(/\s+$/, '');
+function readImportFile(file) {
+  return new Promise((resolve, reject) => {
+    const fr = new FileReader(), isXls = /\.(xlsx|xls|xlsm|ods)$/i.test(file.name);
+    fr.onerror = () => reject(new Error('อ่านไฟล์ไม่สำเร็จ'));
+    if (isXls) {
+      if (!window.XLSX) return reject(new Error('เปิดไฟล์ Excel ไม่ได้ (ต้องเชื่อมต่ออินเทอร์เน็ต) — บันทึกเป็น CSV แล้วลองใหม่ หรือคัดลอกตารางมาวาง'));
+      fr.onload = () => {
+        try {
+          const wb = XLSX.read(new Uint8Array(fr.result), { type: 'array' });
+          const name = wb.SheetNames.find(n => /รายชื่อสมาชิก/.test(n)) || wb.SheetNames[0];
+          resolve(XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: false, defval: '' }));
+        } catch (e) { reject(new Error('ไฟล์ Excel ไม่ถูกต้อง: ' + e.message)); }
+      };
+      fr.readAsArrayBuffer(file);
+    } else {
+      fr.onload = () => {
+        const t = String(fr.result);
+        if (t.includes('\uFFFD')) { const f2 = new FileReader(); f2.onload = () => resolve(textToAoa(f2.result)); f2.readAsText(file, 'windows-874'); }   // CSV จาก Excel ภาษาไทยแบบเก่า
+        else resolve(textToAoa(t));
+      };
+      fr.readAsText(file, 'utf-8');
     }
   });
+}
+/** สร้างแม่แบบนำเข้าสมาชิก: Excel / CSV / คัดลอกไปวางใน Google Sheets */
+function memberTemplate(kind, { share = null, hands = 1, rows = 20, shares = [] } = {}) {
+  const body = Array.from({ length: rows }, () => ['', '', '', '', share ? share.name : '', share ? String(hands) : '']);
+  const aoa = [IMP_HEAD, ...body], fname = 'แม่แบบนำเข้าสมาชิก' + (share ? '-' + share.name.replace(/[\\/:*?"<>|]/g, '') : '');
+  if (kind === 'copy') return copyText(aoaToTsv([IMP_HEAD, ...body.filter((_, i) => i < (share ? rows : 0))]) + '\n').then(() => toast('คัดลอกหัวตารางแล้ว — เปิด Google Sheets แล้วกด Ctrl+V (มือถือ: แตะค้างแล้ววาง)', 'ok', 6000));
+  if (kind === 'csv') { download(fname + '.csv', '\uFEFF' + aoa.map(r => r.map(v => /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v).join(',')).join('\r\n') + '\r\n', 'text/csv;charset=utf-8'); return toast('ดาวน์โหลดแม่แบบ CSV แล้ว'); }
+  const guide = [['วิธีกรอกแม่แบบนำเข้าสมาชิก'], [],
+    ['1. กรอกในแผ่นงาน "รายชื่อสมาชิก" แถวละ 1 คน (ลบหรือเว้นแถวที่ไม่ใช้ได้)'],
+    ['2. จำเป็นต้องมีเฉพาะ "ชื่อ-นามสกุล" — ชื่อต้องไม่ซ้ำกัน เพราะสมาชิกใช้ชื่อค้นหาสถานะของตัวเอง'],
+    ['3. เบอร์โทร / LINE ID ไม่แสดงต่อสาธารณะ — ถ้าเลข 0 หน้าเบอร์หาย ระบบจะเติมให้เอง'],
+    ['4. ถ้าต้องการเพิ่มเข้าวงแชร์ด้วย ใส่ "ชื่อวงแชร์" ให้ตรงกับในระบบ (ดูแผ่นงาน "รายชื่อวงแชร์") และ "จำนวนมือ" (เว้นว่าง = 1 มือ)'],
+    ['5. บันทึกไฟล์ แล้วกลับไปที่ระบบ › สมาชิก › นำเข้า / แม่แบบ › เลือกไฟล์ ระบบจะให้ตรวจสอบก่อนบันทึกจริง'],
+    [], ['ตัวอย่าง'], IMP_HEAD, ['สมชาย ใจดี', '0812345678', 'somchai', 'เพื่อนบ้าน', shares[0] ? shares[0].name : 'วงแชร์ A', '1'], ['สุดา มีสุข', '', '', '', '', '']];
+  const sheets = [{ name: 'รายชื่อสมาชิก', rows: aoa }, { name: 'วิธีกรอก', rows: guide }];
+  if (shares.length) sheets.push({ name: 'รายชื่อวงแชร์', rows: [['ชื่อวงแชร์ (คัดลอกไปใส่ในคอลัมน์ ชื่อวงแชร์)'], ...shares.map(x => [x.name])] });
+  if (window.XLSX) {
+    const wb = XLSX.utils.book_new();
+    sheets.forEach((sh, si) => {
+      const ws = XLSX.utils.aoa_to_sheet(sh.rows);
+      ws['!cols'] = si === 0 ? [{ wch: 26 }, { wch: 15 }, { wch: 16 }, { wch: 22 }, { wch: 20 }, { wch: 10 }] : [{ wch: 90 }];
+      if (si === 0) for (let r = 1; r <= rows; r++) { const a = XLSX.utils.encode_cell({ r, c: 1 }); ws[a] = { t: 's', v: '', z: '@' }; }   // เบอร์โทรเป็นข้อความ (เลข 0 ไม่หาย)
+      XLSX.utils.book_append_sheet(wb, ws, sh.name);
+    });
+    XLSX.writeFile(wb, fname + '.xlsx');
+  } else exportExcel(fname, sheets);
+  toast('ดาวน์โหลดแม่แบบ Excel แล้ว');
+}
+async function importModal(pre = {}) {
+  const lk = await lookups(true).catch(() => ({ shares: [] }));
+  const shares = (lk.shares || []).filter(x => x.status !== 'closed');
+  const st = { step: 1, text: '', share: pre.share_id || '', hands: 1, dup: 'skip', rows: [], preview: null, onlyErr: false };
+  const m = modal({ title: `${ic('upload')} นำเข้าสมาชิก`, size: 'xl', body: '<div id="impSteps"></div><div id="impBody"></div><div class="form-err"></div>', footer: '<div id="impFoot" class="row" style="width:100%;justify-content:flex-end;gap:8px"></div>' });
+  const $m = q => $(q, m.el), shareObj = () => shares.find(x => x.share_id === st.share) || null;
+  const steps = () => { $m('#impSteps').innerHTML = `<div class="imp-steps">${['เตรียมรายชื่อ', 'ตรวจสอบ', 'เสร็จสิ้น'].map((t, i) => `<span class="${i + 1 === st.step ? 'on' : i + 1 < st.step ? 'done' : ''}"><b>${i + 1 < st.step ? '✓' : i + 1}</b>${t}</span>`).join('')}</div>`; };
+  const readRows = () => { st.text = $m('#impText') ? $m('#impText').value : st.text; st.rows = importRows(textToAoa(st.text)); return st.rows; };
+  function step1() {
+    st.step = 1; steps(); errBox('', m.el);
+    $m('#impBody').innerHTML = `
+      <div class="imp-def"><div class="field"><label>เพิ่มทุกคนเข้าวงแชร์ (ไม่บังคับ)</label><select class="input" id="impShare">${opt('', '— ไม่เพิ่มเข้าวง —', st.share)}${shares.map(x => opt(x.share_id, x.name, st.share)).join('')}</select></div>
+        <div class="field hands"><label>จำนวนมือ</label><input class="input" id="impHands" type="number" min="1" max="500" value="${st.hands}"></div>
+        <div class="small muted" style="flex:1;min-width:200px">ใช้กับทุกแถวที่ไม่ได้ระบุ “ชื่อวงแชร์” เอง</div></div>
+      <div class="imp-grid">
+        <div class="imp-card"><h3>${ic('table')} 1. สร้างแม่แบบ</h3><p class="small muted" style="margin:0 0 10px">ดาวน์โหลดแม่แบบ กรอกรายชื่อ แล้วนำกลับมาอัปโหลด${st.share ? ' — แม่แบบจะใส่ชื่อวงที่เลือกไว้ให้แล้ว' : ''}</p>
+          <div class="field" style="max-width:200px"><label>จำนวนแถวในแม่แบบ</label><select class="input" id="impTplRows">${[10, 20, 50, 100, 200].map(n => opt(n, n + ' แถว', 20)).join('')}</select></div>
+          <button class="btn primary" data-tpl="xlsx">${ic('download')} แม่แบบ Excel</button><button class="btn" data-tpl="csv">${ic('file')} แม่แบบ CSV</button><button class="btn" data-tpl="copy">${ic('copy')} คัดลอกไปวางใน Google Sheets</button>
+          <div class="tiny muted mt-s">คอลัมน์: ${IMP_HEAD.map(esc).join(' · ')} — จำเป็นเฉพาะชื่อ</div></div>
+        <div class="imp-card"><h3>${ic('upload')} 2. วางหรืออัปโหลดรายชื่อ</h3>
+          <label class="drop" id="impDrop">${ic('upload')} <span>ลากไฟล์มาวาง หรือ <u>เลือกไฟล์</u> (Excel / CSV)</span><input type="file" id="impFile" accept=".xlsx,.xls,.csv,.txt,.ods"></label>
+          <div class="field mt-s"><label>หรือวางรายชื่อที่นี่ — คัดลอกทั้งตารางจาก Excel / Google Sheets หรือพิมพ์ชื่อบรรทัดละ 1 คน</label>
+            <textarea class="input allow-copy" id="impText" spellcheck="false" placeholder="สมชาย ใจดี&#9;0812345678&#10;สุดา มีสุข&#10;1. วิชัย ทองดี (วางรายชื่อจาก LINE ได้ ระบบตัดเลขลำดับให้)">${esc(st.text)}</textarea></div>
+          <div class="row" style="justify-content:space-between;gap:8px"><b id="impCount" class="small"></b>
+            <div class="small">ชื่อซ้ำกับที่มีในระบบ: <label class="check" style="display:inline-flex;font-size:15px"><input type="radio" name="impDup" value="skip" ${st.dup === 'skip' ? 'checked' : ''}> ไม่แก้ข้อมูลเดิม</label> <label class="check" style="display:inline-flex;font-size:15px"><input type="radio" name="impDup" value="update" ${st.dup === 'update' ? 'checked' : ''}> อัปเดตเบอร์/LINE</label></div></div></div>
+      </div>`;
+    $m('#impFoot').innerHTML = `<button class="btn" data-close>ยกเลิก</button><button class="btn primary" id="impCheck">ตรวจสอบข้อมูล →</button>`;
+    const count = () => { const n = readRows().length; $m('#impCount').innerHTML = n ? `<span style="color:var(--green)">พบรายชื่อ ${n} คน</span>` : '<span class="muted">ยังไม่มีรายชื่อ</span>'; };
+    count();
+    $m('#impText').oninput = count;
+    $m('#impShare').onchange = e => { st.share = e.target.value; step1(); };
+    $m('#impHands').onchange = e => { st.hands = Math.max(1, Math.min(500, parseInt(e.target.value, 10) || 1)); e.target.value = st.hands; };
+    $$('[name=impDup]', m.el).forEach(r => r.onchange = () => { st.dup = r.value; });
+    $$('[data-tpl]', m.el).forEach(b => b.onclick = () => { try { memberTemplate(b.dataset.tpl, { share: shareObj(), hands: st.hands, rows: +$m('#impTplRows').value, shares }); } catch (e) { toast(e.message, 'err'); } });
+    const load = async file => {
+      if (!file) return;
+      try { const aoa = await readImportFile(file); $m('#impText').value = aoaToTsv(aoa); count(); toast(`อ่านไฟล์ “${file.name}” แล้ว`); errBox('', m.el); }
+      catch (e) { errBox(e.message, m.el); }
+    };
+    $m('#impFile').onchange = e => load(e.target.files[0]);
+    const dz = $m('#impDrop');
+    dz.ondragover = e => { e.preventDefault(); dz.classList.add('over'); };
+    dz.ondragleave = () => dz.classList.remove('over');
+    dz.ondrop = e => { e.preventDefault(); dz.classList.remove('over'); load(e.dataTransfer.files[0]); };
+    $m('#impCheck').onclick = e => withBtn(e.currentTarget, check);
+  }
+  const payload = () => ({ rows: st.rows, share_id: st.share, hands: st.hands, on_duplicate: st.dup });
+  async function check() {
+    errBox('', m.el);
+    if (!readRows().length) return errBox('ยังไม่มีรายชื่อ — ดาวน์โหลดแม่แบบไปกรอก หรือวางรายชื่อในช่องด้านขวา', m.el);
+    if (st.rows.length > 500) return errBox(`นำเข้าได้ครั้งละไม่เกิน 500 คน (พบ ${st.rows.length} คน) — แบ่งเป็นหลายครั้ง`, m.el);
+    try { st.preview = await API.call('previewImport', payload()); step2(); } catch (e) { errBox(e.message, m.el); }
+  }
+  function step2() {
+    st.step = 2; steps();
+    const p = st.preview, sm = p.summary, todo = sm.new + sm.update + sm.join, list = st.onlyErr ? p.rows.filter(r => r.action === 'error') : p.rows;
+    $m('#impBody').innerHTML = `<div class="imp-sum"><span class="chip imp-new">เพิ่มใหม่ ${sm.new} คน</span>${sm.update ? `<span class="chip imp-update">อัปเดต ${sm.update} คน</span>` : ''}${sm.join ? `<span class="chip imp-join">เพิ่มเข้าวง ${sm.join} คน</span>` : ''}${sm.skip ? `<span class="chip imp-skip">ข้าม ${sm.skip} คน</span>` : ''}${sm.error ? `<span class="chip imp-error">ผิดพลาด ${sm.error} แถว</span>` : ''}</div>
+      ${sm.error ? `<div class="alert warn small">${ic('alert')}<div>แถวที่ผิดพลาดจะไม่ถูกนำเข้า — กด “← กลับไปแก้ไข” เพื่อแก้แล้วตรวจใหม่ หรือนำเข้าเฉพาะแถวที่ถูกต้องก่อนได้ <label class="check" style="display:inline-flex;font-size:15px;margin-left:8px"><input type="checkbox" id="impOnlyErr" ${st.onlyErr ? 'checked' : ''}> แสดงเฉพาะแถวที่ผิดพลาด</label></div></div>` : ''}
+      <div style="max-height:52vh;overflow:auto">${tableHTML([
+        { h: 'แถว', v: r => r.row, cls: 'center muted' },
+        { h: 'ชื่อ', v: r => `<b>${esc(r.name || '-')}</b>` },
+        { h: 'เบอร์โทร', v: r => esc(r.phone || '-'), cls: 'nowrap' },
+        { h: 'LINE', v: r => esc(r.line_id || '-') },
+        { h: 'เข้าวงแชร์', v: r => r.join ? `<span class="tag">${esc(r.join)} ×${r.hands}</span>` : '<span class="muted">-</span>' },
+        { h: 'ผลการตรวจ', v: r => `<span class="chip imp-${r.action}">${IMP_ACT[r.action] || r.action}</span>${r.message ? `<div class="tiny" style="color:${r.action === 'error' ? 'var(--red)' : '#667085'}">${esc(r.message)}</div>` : ''}` }
+      ], list, { empty: 'ไม่มีแถวที่ผิดพลาด' }).replace(/<tr>(?=(?:(?!<tr>).)*?chip imp-error)/g, '<tr class="imp-err">')}</div>`;
+    $m('#impFoot').innerHTML = `<button class="btn" id="impBack">← กลับไปแก้ไข</button><div class="grow"></div><button class="btn primary" id="impGo" ${todo ? '' : 'disabled'}>${ic('check')} ${todo ? `ยืนยันนำเข้า ${p.rows.filter(r => r.action === 'new' || r.action === 'update' || (r.join && r.action !== 'error')).length} รายการ` : 'ไม่มีรายการที่ต้องนำเข้า'}</button>`;
+    $m('#impBack').onclick = step1;
+    if ($m('#impOnlyErr')) $m('#impOnlyErr').onchange = e => { st.onlyErr = e.target.checked; step2(); };
+    $m('#impGo').onclick = e => withBtn(e.currentTarget, async () => {
+      try {
+        const r = await API.call('importMembers', payload());
+        S.lookups = null; st.result = r; step3(); refreshPage(true);
+      } catch (err) { errBox(err.message, m.el); }
+    });
+  }
+  function step3() {
+    st.step = 3; steps(); errBox('', m.el);
+    const r = st.result, sh = shareObj();
+    $m('#impBody').innerHTML = `<div class="alert ${r.errors.length ? 'warn' : 'ok'}">${ic('checkc')}<div><b>นำเข้าเรียบร้อย</b><br>เพิ่มสมาชิกใหม่ ${r.imported} คน${r.updated ? ` · อัปเดต ${r.updated} คน` : ''}${r.joined ? ` · เพิ่มเข้าวงแชร์ ${r.joined} คน` : ''}${r.skipped ? ` · ข้าม ${r.skipped} คน` : ''}${r.errors.length ? ` · ไม่ได้นำเข้า ${r.errors.length} แถว` : ''}</div></div>
+      ${r.errors.length ? `<div class="small">${r.errors.map(x => `<div>แถวที่ ${x.row}${x.name ? ` (${esc(x.name)})` : ''}: <span style="color:var(--red)">${esc(x.error)}</span></div>`).join('')}</div>` : ''}
+      <div class="small muted mt">บันทึกในประวัติการแก้ไข (Audit Log) ทุกรายการแล้ว</div>`;
+    $m('#impFoot').innerHTML = `${r.errors.length ? `<button class="btn" id="impAgain">นำเข้าแถวที่เหลือ</button>` : ''}${sh ? `<a class="btn" href="#/share?id=${esc(sh.share_id)}" data-close>ไปที่${esc(sh.name)}</a>` : ''}<button class="btn primary" data-close>เสร็จสิ้น</button>`;
+    if ($m('#impAgain')) $m('#impAgain').onclick = () => {
+      const bad = new Set(r.errors.map(x => x.row)), aoa = textToAoa(st.text);
+      const keep = importRows(aoa).filter(x => bad.has(x.row)).map(x => IMP_KEYS.map(k => x[k]));
+      st.text = aoaToTsv([IMP_HEAD, ...keep]); st.preview = null; step1();
+    };
+  }
+  step1();
 }
 async function memberDetailModal(memberId) {
   const m = modal({ title: 'ข้อมูลและประวัติการชำระรายบุคคล', size: 'xl', body: loadingHTML() });
@@ -2774,7 +3135,7 @@ PAGES.settings = {
           <div class="hint mt-s">อย่างน้อย 6 ตัวอักษร · เปลี่ยนแล้วทุกเครื่องต้องใส่รหัสใหม่</div></form></div>
         <div class="card mt"><h2>${ic('database')} สำรองข้อมูล</h2><p class="small muted" style="margin-top:0">สร้างสำเนาไฟล์ Google Sheet ทั้งไฟล์ไว้ใน Google Drive</p>
           <button class="btn" data-act="backup">${ic('copy')} สำรองข้อมูลตอนนี้</button><div class="small mt-s" id="bkInfo">${c.last_backup ? `สำรองล่าสุด ${fmtDT(c.last_backup)} · <a href="${esc(c.last_backup_url)}" target="_blank" rel="noopener">เปิดไฟล์สำรอง</a>` : 'ยังไม่เคยสำรองข้อมูล'}</div></div>
-        <div class="card mt"><h2>${ic('download')} ส่งออก / นำเข้า</h2><div class="row"><button class="btn" data-act="expx">${ic('download')} ส่งออก Excel</button><button class="btn" data-act="expj">${ic('file')} ส่งออก JSON</button><button class="btn" data-act="import">${ic('upload')} นำเข้าสมาชิก CSV</button></div></div>
+        <div class="card mt"><h2>${ic('download')} ส่งออก / นำเข้า</h2><div class="row"><button class="btn" data-act="expx">${ic('download')} ส่งออก Excel</button><button class="btn" data-act="expj">${ic('file')} ส่งออก JSON</button><button class="btn" data-act="import">${ic('upload')} นำเข้าสมาชิก / แม่แบบ</button></div></div>
       </div></div>`;
     $('#cfgForm').onsubmit = e => { e.preventDefault(); withBtn($('#cfgBtn'), async () => { try { S.config = await API.call('saveConfig', formValues(e.target)); await refreshInfo(); errBox('', e.target); toast('บันทึกค่าระบบแล้ว'); } catch (err) { errBox(err.message, e.target); } }); };
     $('#pwForm').onsubmit = e => {
