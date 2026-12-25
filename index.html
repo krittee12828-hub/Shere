@@ -7,237 +7,270 @@
 <meta name="theme-color" content="#1b2a5e">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
 <style>
 :root{
-  --navy:#1b2a5e;--navy-2:#26397d;--navy-3:#33489a;--ink:#1d2433;--muted:#667085;--line:#e4e8f0;--bg:#f4f7fc;--card:#fff;
-  --lb:#e8f1ff;--lb-2:#d4e5ff;--blue:#2f6fed;--pink:#fbe3ea;--pink-2:#f6bfd0;--pink-3:#e46d93;
-  --green:#14915a;--green-bg:#e3f6ec;--red:#d63b3b;--red-bg:#fde8e8;--orange:#e0800b;--orange-bg:#fff1dc;
-  --sky:#1a8fd6;--sky-bg:#e1f2fd;--purple:#7c4ddb;--purple-bg:#efe8fd;--gray-bg:#eef1f6;
-  --r:14px;--shadow:0 1px 2px rgba(16,24,40,.05),0 4px 14px rgba(27,42,94,.06);
-  --font:'Sarabun','Noto Sans Thai','Leelawadee UI','Thonburi',Tahoma,sans-serif;
+  --navy:#16245a;--navy-2:#22357a;--navy-3:#3249a0;--ink:#172033;--muted:#5f6b80;--line:#e3e8f2;--bg:#f3f6fb;--card:#fff;
+  --lb:#eaf2ff;--lb-2:#cfe0ff;--blue:#2d6bf0;--pink:#fde7ef;--pink-2:#f8bcd0;--pink-3:#e2608c;
+  --green:#0f8a55;--green-bg:#e2f6ec;--red:#d23838;--red-bg:#fde9e9;--orange:#d97706;--orange-bg:#fff1dc;
+  --sky:#0e86cf;--sky-bg:#e0f2fd;--purple:#7445d6;--purple-bg:#efe8fd;--gray-bg:#eef2f7;
+  --r:20px;--r-sm:14px;--shadow:0 1px 2px rgba(16,24,40,.04),0 8px 24px rgba(22,36,90,.06);--shadow-lg:0 18px 48px rgba(22,36,90,.16);
+  --font:'Noto Sans Thai','Sarabun','Leelawadee UI','Thonburi',Tahoma,sans-serif;
+  --side:292px;
 }
 *{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
 html,body{margin:0;padding:0}
-body{font-family:var(--font);color:var(--ink);background:var(--bg);font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased}
+body{font-family:var(--font);color:var(--ink);background:var(--bg);font-size:17px;line-height:1.6;-webkit-font-smoothing:antialiased}
 button,input,select,textarea{font:inherit;color:inherit}
-a{color:var(--blue);text-decoration:none}
+a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}
 .hidden{display:none!important}
-.ic{width:18px;height:18px;flex:none;vertical-align:-3px}
+.ic{width:20px;height:20px;flex:none;vertical-align:-4px}
 .num{font-variant-numeric:tabular-nums}
-.muted{color:var(--muted)}.small{font-size:13px}.tiny{font-size:12px}
+.muted{color:var(--muted)}.small{font-size:15px}.tiny{font-size:13.5px}
 .right{text-align:right}.center{text-align:center}.nowrap{white-space:nowrap}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.row.between{justify-content:space-between}
-.grow{flex:1}.mt{margin-top:16px}.mt-s{margin-top:8px}.mb{margin-bottom:16px}
+.grow{flex:1}.mt{margin-top:20px}.mt-s{margin-top:10px}.mb{margin-bottom:18px}
 
 /* ---------- buttons ---------- */
-.btn{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:#fff;padding:8px 14px;border-radius:10px;cursor:pointer;font-weight:500;white-space:nowrap;transition:.15s;min-height:38px}
-.btn:hover{border-color:#c5cede;background:#f8fafd}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1.5px solid var(--line);background:#fff;padding:10px 18px;border-radius:14px;cursor:pointer;font-weight:600;white-space:nowrap;transition:.15s;min-height:46px;font-size:16px;color:var(--ink);text-decoration:none!important}
+.btn:hover{border-color:#c3cde0;background:#f7f9fd}
+.btn:active{transform:translateY(1px)}
+.btn:focus-visible,.input:focus-visible,a:focus-visible{outline:3px solid rgba(45,107,240,.35);outline-offset:2px}
 .btn:disabled{opacity:.55;cursor:not-allowed}
 .btn.primary{background:var(--navy);border-color:var(--navy);color:#fff}.btn.primary:hover{background:var(--navy-2)}
-.btn.pink{background:var(--pink-3);border-color:var(--pink-3);color:#fff}.btn.pink:hover{filter:brightness(1.05)}
+.btn.pink{background:var(--pink-3);border-color:var(--pink-3);color:#fff}.btn.pink:hover{filter:brightness(1.06)}
 .btn.success{background:var(--green);border-color:var(--green);color:#fff}
-.btn.danger{background:#fff;border-color:#f2b8b8;color:var(--red)}.btn.danger:hover{background:var(--red-bg)}
+.btn.danger{background:#fff;border-color:#f3b5b5;color:var(--red)}.btn.danger:hover{background:var(--red-bg)}
 .btn.ghost{border-color:transparent;background:transparent}.btn.ghost:hover{background:var(--gray-bg)}
-.btn.sm{padding:5px 10px;min-height:32px;font-size:13.5px;border-radius:8px}
-.btn.icon{padding:7px;min-width:38px;justify-content:center}
-.btn .spin{width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp .7s linear infinite}
+.btn.sm{padding:6px 12px;min-height:40px;font-size:15px;border-radius:12px}
+.btn.icon{padding:8px;min-width:46px}
+.btn .spin{width:18px;height:18px;border:2.5px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp .7s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
 
 /* ---------- forms ---------- */
-.field{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}
-.field label{font-size:13.5px;font-weight:600;color:#344054}
-.field .hint{font-size:12.5px;color:var(--muted)}
-.input,select.input,textarea.input{width:100%;border:1px solid #d0d7e3;border-radius:10px;padding:9px 12px;background:#fff;outline:none;min-height:40px;transition:.15s}
-.input:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(47,111,237,.15)}
-textarea.input{min-height:84px;resize:vertical}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
-.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:0 14px}
-.check{display:flex;gap:8px;align-items:center;cursor:pointer;font-size:14.5px}
-.check input{width:17px;height:17px;accent-color:var(--navy)}
-.search{position:relative}.search .ic{position:absolute;left:11px;top:11px;color:var(--muted)}.search .input{padding-left:36px}
+.field{display:flex;flex-direction:column;gap:6px;margin-bottom:16px}
+.field label{font-size:15.5px;font-weight:600;color:#2d374d}
+.field .hint{font-size:14px;color:var(--muted)}
+.input,select.input,textarea.input{width:100%;border:1.5px solid #d3dbe8;border-radius:14px;padding:11px 14px;background:#fff;outline:none;min-height:50px;font-size:17px;transition:.15s}
+.input:focus{border-color:var(--blue);box-shadow:0 0 0 4px rgba(45,107,240,.14)}
+textarea.input{min-height:100px;resize:vertical}
+select.input{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%235f6b80' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:40px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:0 16px}
+.check{display:flex;gap:10px;align-items:center;cursor:pointer;font-size:16.5px}
+.check input{width:20px;height:20px;accent-color:var(--navy)}
+.search{position:relative}.search .ic{position:absolute;left:14px;top:15px;color:var(--muted)}.search .input{padding-left:44px}
+/* toggle switch */
+.switch{position:relative;display:inline-block;width:56px;height:32px;flex:none}
+.switch input{opacity:0;width:0;height:0}
+.switch span{position:absolute;inset:0;background:#cdd5e3;border-radius:32px;transition:.2s;cursor:pointer}
+.switch span::before{content:'';position:absolute;width:26px;height:26px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+.switch input:checked+span{background:var(--green)}
+.switch input:checked+span::before{transform:translateX(24px)}
+.switch input:focus-visible+span{outline:3px solid rgba(45,107,240,.35)}
 
 /* ---------- layout ---------- */
 #app{display:flex;min-height:100vh}
-.sidebar{width:262px;background:var(--navy);color:#dfe6fb;display:flex;flex-direction:column;position:fixed;inset:0 auto 0 0;z-index:40;transition:transform .25s}
-.brand{display:flex;gap:11px;align-items:center;padding:20px 18px 16px}
-.logo{width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,var(--pink-2),var(--pink-3));display:grid;place-items:center;color:#fff;font-weight:700;font-size:18px;flex:none;box-shadow:0 4px 12px rgba(228,109,147,.35)}
-.brand b{display:block;color:#fff;font-size:15.5px;line-height:1.25}.brand span{font-size:12px;color:#a9b6e0}
-.nav{flex:1;overflow:auto;padding:6px 10px}
-.nav-sec{font-size:11.5px;letter-spacing:.06em;color:#8b9bd0;padding:12px 10px 5px;text-transform:uppercase}
-.nav a{display:flex;gap:11px;align-items:center;color:#d4dcf6;padding:9px 12px;border-radius:10px;margin:2px 0;font-weight:500;position:relative}
-.nav a:hover{background:rgba(255,255,255,.07);color:#fff}
-.nav a.active{background:#fff;color:var(--navy);box-shadow:0 2px 10px rgba(0,0,0,.15)}
-.nav a.active::before{content:'';position:absolute;left:-10px;top:8px;bottom:8px;width:4px;border-radius:4px;background:var(--pink-2)}
-.nav .badge{margin-left:auto}
-.side-user{padding:14px;border-top:1px solid rgba(255,255,255,.1);display:flex;gap:10px;align-items:center}
-.avatar{width:36px;height:36px;border-radius:50%;background:var(--pink);color:var(--pink-3);display:grid;place-items:center;font-weight:700;flex:none}
-.side-user .who{flex:1;min-width:0}.side-user .who b{display:block;color:#fff;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.side-user .who span{font-size:12px;color:#a9b6e0}
-.side-user .btn{color:#d4dcf6}.side-user .btn:hover{background:rgba(255,255,255,.1)}
-.main{flex:1;margin-left:262px;min-width:0;display:flex;flex-direction:column}
-.topbar{height:64px;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;padding:0 24px;position:sticky;top:0;z-index:30}
-.topbar h1{font-size:19px;margin:0;font-weight:700;color:var(--navy);flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sidebar{width:var(--side);background:linear-gradient(180deg,#16245a 0%,#1a2b69 100%);color:#dfe6fb;display:flex;flex-direction:column;position:fixed;inset:0 auto 0 0;z-index:40;transition:transform .25s}
+.brand{display:flex;gap:12px;align-items:center;padding:22px 20px 14px}
+.logo{width:46px;height:46px;border-radius:14px;background:linear-gradient(135deg,var(--pink-2),var(--pink-3));display:grid;place-items:center;color:#fff;font-weight:700;font-size:21px;flex:none;box-shadow:0 6px 16px rgba(226,96,140,.35)}
+.logo .ic{width:22px;height:22px}
+.brand b{display:block;color:#fff;font-size:17px;line-height:1.3}.brand span{font-size:13.5px;color:#aab7e2}
+.mode-switch{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:6px 16px 8px;padding:4px;background:rgba(255,255,255,.08);border-radius:16px}
+.mode-switch button{border:0;background:transparent;color:#cdd6f5;padding:10px 6px;border-radius:12px;font-weight:600;font-size:15px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px}
+.mode-switch button .ic{width:18px;height:18px}
+.mode-switch button.on{background:#fff;color:var(--navy);box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.nav{flex:1;overflow:auto;padding:4px 12px 12px}
+.nav-sec{font-size:13px;letter-spacing:.04em;color:#8d9cd3;padding:16px 12px 6px}
+.nav a{display:flex;gap:13px;align-items:center;color:#d6def8;padding:12px 14px;border-radius:14px;margin:3px 0;font-weight:500;font-size:16.5px;position:relative;text-decoration:none}
+.nav a:hover{background:rgba(255,255,255,.08);color:#fff}
+.nav a.active{background:#fff;color:var(--navy);font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.18)}
+.nav a.active::before{content:'';position:absolute;left:-12px;top:10px;bottom:10px;width:5px;border-radius:5px;background:var(--pink-2)}
+.side-user{padding:16px;border-top:1px solid rgba(255,255,255,.1);display:flex;gap:12px;align-items:center}
+.avatar{width:42px;height:42px;border-radius:50%;background:var(--pink);color:var(--pink-3);display:grid;place-items:center;font-weight:700;flex:none}
+.side-user .who{flex:1;min-width:0}.side-user .who b{display:block;color:#fff;font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.side-user .who span{font-size:13.5px;color:#aab7e2}
+.main{flex:1;margin-left:var(--side);min-width:0;display:flex;flex-direction:column}
+.topbar{height:72px;background:rgba(255,255,255,.9);backdrop-filter:saturate(1.4) blur(10px);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;padding:0 28px;position:sticky;top:0;z-index:30}
+.topbar h1{font-size:23px;margin:0;font-weight:700;color:var(--navy);flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #menuBtn{display:none}
-.sync{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--muted);white-space:nowrap}
-.dot{width:9px;height:9px;border-radius:50%;background:#b8c0cf;flex:none}
-.dot.ok{background:var(--green);box-shadow:0 0 0 3px rgba(20,145,90,.15)}.dot.busy{background:var(--orange)}.dot.err{background:var(--red);box-shadow:0 0 0 3px rgba(214,59,59,.15)}
-.bell{position:relative}.bell .badge{position:absolute;top:2px;right:2px;transform:translate(30%,-30%)}
-.badge{display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 6px;border-radius:10px;background:var(--pink-3);color:#fff;font-size:11.5px;font-weight:700}
-.content{padding:24px;max-width:1440px;width:100%;margin:0 auto;flex:1}
+.sync{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--muted);white-space:nowrap}
+.dot{width:10px;height:10px;border-radius:50%;background:#b8c0cf;flex:none}
+.dot.ok{background:var(--green);box-shadow:0 0 0 4px rgba(15,138,85,.15)}.dot.busy{background:var(--orange)}.dot.err{background:var(--red);box-shadow:0 0 0 4px rgba(210,56,56,.15)}
+.badge{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 7px;border-radius:11px;background:var(--pink-3);color:#fff;font-size:13px;font-weight:700}
+.content{padding:28px;max-width:1440px;width:100%;margin:0 auto;flex:1}
 .overlay{position:fixed;inset:0;background:rgba(16,24,40,.45);z-index:35;display:none}
-.banner{background:var(--red-bg);color:#9a1f1f;border:1px solid #f5c2c2;padding:10px 14px;border-radius:12px;margin-bottom:16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-.banner.info{background:var(--lb);color:var(--navy);border-color:var(--lb-2)}
+.bottom-nav{display:none}
+.banner{background:var(--red-bg);color:#9a1f1f;border:1px solid #f5c2c2;padding:12px 16px;border-radius:14px;margin-bottom:18px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.announce{background:linear-gradient(90deg,#fff6e5,#fff);border:1.5px solid #ffd89a;color:#7a4a00;padding:16px 18px;border-radius:var(--r);margin-bottom:20px;display:flex;gap:12px;align-items:flex-start;font-size:17px;white-space:pre-line}
 
 /* ---------- cards ---------- */
-.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:18px}
-.card h2,.card h3{margin:0 0 12px;color:var(--navy)}.card h2{font-size:17px}.card h3{font-size:15.5px}
-.card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;flex-wrap:wrap}.card-head h2,.card-head h3{margin:0}
-.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px}
-.stat{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:15px 16px;box-shadow:var(--shadow);display:flex;gap:12px;align-items:flex-start;min-width:0}
-.stat .si{width:40px;height:40px;border-radius:11px;display:grid;place-items:center;flex:none;background:var(--lb);color:var(--navy)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:24px}
+.card h2,.card h3{margin:0 0 14px;color:var(--navy)}.card h2{font-size:20px}.card h3{font-size:18px}
+.card h2 .ic{width:22px;height:22px;vertical-align:-4px;margin-right:4px}
+.card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;flex-wrap:wrap}.card-head h2,.card-head h3{margin:0}
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
+.stat{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:20px;box-shadow:var(--shadow);display:flex;gap:14px;align-items:flex-start;min-width:0;transition:.15s}
+.stat .si{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;flex:none;background:var(--lb);color:var(--navy)}
+.stat .si .ic{width:24px;height:24px}
 .stat .si.pink{background:var(--pink);color:var(--pink-3)}.stat .si.green{background:var(--green-bg);color:var(--green)}.stat .si.red{background:var(--red-bg);color:var(--red)}.stat .si.orange{background:var(--orange-bg);color:var(--orange)}.stat .si.sky{background:var(--sky-bg);color:var(--sky)}
-.stat .sl{font-size:13px;color:var(--muted);line-height:1.3}
-.stat .sv{font-size:22px;font-weight:700;color:var(--ink);line-height:1.25;margin-top:3px;word-break:break-word}
-.stat .ss{font-size:12px;color:var(--muted)}
-.stat.link{cursor:pointer}.stat.link:hover{border-color:var(--lb-2)}
-.hero{background:linear-gradient(120deg,var(--navy) 0%,var(--navy-3) 70%,#5a62b8 100%);color:#fff;border-radius:18px;padding:22px 24px;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;position:relative;overflow:hidden;margin-bottom:18px}
-.hero::after{content:'';position:absolute;right:-60px;top:-60px;width:220px;height:220px;border-radius:50%;background:rgba(246,191,208,.18)}
-.hero h2{margin:0;font-size:22px}.hero p{margin:4px 0 0;color:#cdd6f6}.hero>*{position:relative;z-index:1}
-.layout-2{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:18px}
-.share-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
-.share-card .top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
-.share-card h3{margin:0 0 3px;font-size:16.5px}
-.kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 14px;margin:14px 0}
-.kv div span{display:block;font-size:12.5px;color:var(--muted)}.kv div b{font-weight:600;font-size:14.5px}
-.progress{height:8px;background:var(--gray-bg);border-radius:8px;overflow:hidden}.progress i{display:block;height:100%;background:linear-gradient(90deg,var(--navy-3),var(--pink-3));border-radius:8px}
-.info-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px 18px}
-.info-grid div span{display:block;font-size:12.5px;color:var(--muted)}.info-grid div b{font-weight:600}
+.stat .sl{font-size:15px;color:var(--muted);line-height:1.35}
+.stat .sv{font-size:28px;font-weight:700;color:var(--ink);line-height:1.25;margin-top:4px;word-break:break-word}
+.stat .ss{font-size:14px;color:var(--muted);margin-top:2px}
+.stat.link{cursor:pointer}.stat.link:hover{border-color:var(--lb-2);transform:translateY(-2px);box-shadow:var(--shadow-lg)}
+.hero{background:radial-gradient(1200px 300px at 100% 0%,rgba(248,188,208,.35),transparent 60%),linear-gradient(120deg,var(--navy) 0%,var(--navy-3) 75%,#5a5fbf 100%);color:#fff;border-radius:24px;padding:28px 30px;display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap;margin-bottom:22px;box-shadow:0 14px 40px rgba(22,36,90,.22)}
+.hero h2{margin:0;font-size:28px;line-height:1.3}.hero p{margin:6px 0 0;color:#d3dbf7;font-size:16.5px}
+.hero .btn:not(.pink){background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.28)}
+.layout-2{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:22px}
+.share-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:20px}
+.share-card{display:flex;flex-direction:column}
+.share-card .top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.share-card h3{margin:0 0 4px;font-size:20px}
+.share-card .row.mt{margin-top:auto;padding-top:18px}
+.kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;margin:18px 0}
+.kv div span{display:block;font-size:14px;color:var(--muted)}.kv div b{font-weight:600;font-size:17px}
+.progress{height:10px;background:var(--gray-bg);border-radius:10px;overflow:hidden}.progress i{display:block;height:100%;background:linear-gradient(90deg,var(--navy-3),var(--pink-3));border-radius:10px;transition:width .4s}
+.info-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px 20px}
+.info-grid div span{display:block;font-size:14px;color:var(--muted)}.info-grid div b{font-weight:600}
+.section-title{display:flex;align-items:center;gap:10px;margin:30px 0 14px;color:var(--navy);font-size:21px;font-weight:700}
+.section-title:first-child{margin-top:0}
 
 /* ---------- chips ---------- */
-.chip{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;font-size:12.5px;font-weight:600;white-space:nowrap;background:var(--gray-bg);color:#475467}
-.chip::before{content:'';width:7px;height:7px;border-radius:50%;background:currentColor}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:999px;font-size:14px;font-weight:600;white-space:nowrap;background:var(--gray-bg);color:#475467}
+.chip::before{content:'';width:8px;height:8px;border-radius:50%;background:currentColor}
 .chip.paid,.chip.confirmed,.chip.active{background:var(--green-bg);color:var(--green)}
-.chip.unpaid,.chip.rejected,.chip.inactive{background:var(--red-bg);color:var(--red)}
+.chip.unpaid,.chip.inactive{background:var(--red-bg);color:var(--red)}
 .chip.overdue,.chip.suspended{background:var(--orange-bg);color:var(--orange)}
-.chip.pending{background:var(--sky-bg);color:var(--sky)}
 .chip.partial{background:var(--purple-bg);color:var(--purple)}
 .chip.void,.chip.closed,.chip.none{background:var(--gray-bg);color:#667085}
-.tag{display:inline-block;padding:2px 8px;border-radius:6px;background:var(--lb);color:var(--navy);font-size:12.5px;margin:1px 3px 1px 0;white-space:nowrap}
-.tag.pink{background:var(--pink);color:#a8365c}
+.tag{display:inline-block;padding:3px 10px;border-radius:8px;background:var(--lb);color:var(--navy);font-size:14px;margin:2px 4px 2px 0;white-space:nowrap}
 
 /* ---------- tables ---------- */
-.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
-.toolbar .search{flex:1;min-width:200px}.toolbar select.input{width:auto;min-width:150px}
-.table-wrap{overflow:auto;border:1px solid var(--line);border-radius:12px;background:#fff;-webkit-overflow-scrolling:touch}
-table.t{width:100%;border-collapse:collapse;font-size:14px}
-table.t th{background:#f6f8fc;color:#475467;font-weight:600;text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap;position:sticky;top:0;z-index:1}
-table.t td{padding:10px 12px;border-bottom:1px solid #eef1f6;vertical-align:middle}
+.toolbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:18px}
+.toolbar .search{flex:1;min-width:220px}.toolbar select.input{width:auto;min-width:170px}
+.table-wrap{overflow:auto;border:1px solid var(--line);border-radius:16px;background:#fff;-webkit-overflow-scrolling:touch}
+table.t{width:100%;border-collapse:collapse;font-size:16px}
+table.t th{background:#f5f7fb;color:#46526a;font-weight:600;font-size:15px;text-align:left;padding:13px 16px;border-bottom:1px solid var(--line);white-space:nowrap;position:sticky;top:0;z-index:1}
+table.t td{padding:13px 16px;border-bottom:1px solid #edf1f6;vertical-align:middle}
 table.t tr:last-child td{border-bottom:0}
-table.t tbody tr:hover td{background:#fafbfe}
-table.t tfoot td{background:#f6f8fc;font-weight:700;border-top:1px solid var(--line)}
+table.t tbody tr:hover td{background:#fafcff}
+table.t tfoot td{background:#f5f7fb;font-weight:700;border-top:1px solid var(--line)}
 table.t td.actions{white-space:nowrap;text-align:right}
+table.t td.actions .btn{margin:2px 0}
 table.t td.right,table.t th.right{white-space:nowrap}
-.empty{padding:36px 16px;text-align:center;color:var(--muted)}
-.empty .ic{width:36px;height:36px;color:#c0c8d8;display:block;margin:0 auto 8px}
-.tabs{display:flex;gap:6px;overflow:auto;border-bottom:1px solid var(--line);margin-bottom:14px;padding-bottom:0}
-.tab{padding:9px 14px;border:0;background:none;cursor:pointer;font-weight:600;color:var(--muted);border-bottom:3px solid transparent;white-space:nowrap;display:flex;gap:7px;align-items:center}
+.empty{padding:44px 16px;text-align:center;color:var(--muted);font-size:16.5px}
+.empty .ic{width:44px;height:44px;color:#bcc6d8;display:block;margin:0 auto 10px}
+.tabs{display:flex;gap:6px;overflow:auto;border-bottom:1px solid var(--line);margin-bottom:18px;scrollbar-width:none}
+.tab{padding:12px 16px;border:0;background:none;cursor:pointer;font-weight:600;font-size:16px;color:var(--muted);border-bottom:3px solid transparent;white-space:nowrap;display:flex;gap:8px;align-items:center}
 .tab.active{color:var(--navy);border-bottom-color:var(--pink-3)}
 .tab .badge{background:var(--gray-bg);color:#475467}.tab.active .badge{background:var(--navy);color:#fff}
 .matrix td,.matrix th{text-align:center}
-.matrix td:first-child,.matrix th:first-child{text-align:left;position:sticky;left:0;background:#fff;z-index:2}
-.cell{display:inline-block;min-width:66px;padding:4px 6px;border-radius:8px;font-size:12px;font-weight:600}
-.cell.paid{background:var(--green-bg);color:var(--green)}.cell.unpaid{background:var(--red-bg);color:var(--red)}.cell.overdue{background:var(--orange-bg);color:var(--orange)}.cell.pending{background:var(--sky-bg);color:var(--sky)}.cell.partial{background:var(--purple-bg);color:var(--purple)}
+.matrix td:first-child,.matrix th:first-child{text-align:left;position:sticky;left:0;background:#fff;z-index:2;box-shadow:1px 0 0 var(--line)}
+.cell{display:inline-block;min-width:74px;padding:5px 8px;border-radius:10px;font-size:13.5px;font-weight:600}
+.cell.paid{background:var(--green-bg);color:var(--green)}.cell.unpaid{background:var(--red-bg);color:var(--red)}.cell.overdue{background:var(--orange-bg);color:var(--orange)}.cell.partial{background:var(--purple-bg);color:var(--purple)}
 
 /* ---------- modal / toast ---------- */
-.modal-bg{position:fixed;inset:0;background:rgba(16,24,40,.5);z-index:100;display:flex;align-items:flex-start;justify-content:center;padding:40px 16px;overflow:auto;animation:fade .15s}
+.modal-bg{position:fixed;inset:0;background:rgba(16,24,40,.5);z-index:100;display:flex;align-items:flex-start;justify-content:center;padding:44px 16px;overflow:auto;animation:fade .15s}
 @keyframes fade{from{opacity:0}}
-.modal{background:#fff;border-radius:18px;width:100%;max-width:560px;box-shadow:0 20px 60px rgba(16,24,40,.25);animation:pop .18s}
-.modal.lg{max-width:880px}.modal.xl{max-width:1100px}
-@keyframes pop{from{transform:translateY(10px);opacity:0}}
-.modal-h{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 20px;border-bottom:1px solid var(--line)}
-.modal-h h3{margin:0;font-size:17px;color:var(--navy)}
-.modal-b{padding:18px 20px}
-.modal-f{padding:14px 20px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;background:#fafbfd;border-radius:0 0 18px 18px}
-#toasts{position:fixed;right:18px;bottom:18px;z-index:200;display:flex;flex-direction:column;gap:8px;max-width:min(380px,calc(100vw - 36px))}
-.toast{background:var(--ink);color:#fff;padding:11px 15px;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.2);display:flex;gap:9px;align-items:flex-start;animation:pop .2s;font-size:14.5px}
+.modal{background:#fff;border-radius:24px;width:100%;max-width:600px;box-shadow:var(--shadow-lg);animation:pop .18s}
+.modal.lg{max-width:900px}.modal.xl{max-width:1140px}
+@keyframes pop{from{transform:translateY(12px);opacity:0}}
+.modal-h{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:18px 24px;border-bottom:1px solid var(--line)}
+.modal-h h3{margin:0;font-size:20px;color:var(--navy)}
+.modal-b{padding:22px 24px}
+.modal-f{padding:16px 24px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;background:#fafbfd;border-radius:0 0 24px 24px}
+#toasts{position:fixed;right:20px;bottom:20px;z-index:200;display:flex;flex-direction:column;gap:10px;max-width:min(420px,calc(100vw - 32px))}
+.toast{background:var(--ink);color:#fff;padding:13px 18px;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.2);display:flex;gap:10px;align-items:flex-start;animation:pop .2s;font-size:16px}
 .toast.ok{background:var(--green)}.toast.err{background:var(--red)}
-.alert{padding:11px 14px;border-radius:11px;margin-bottom:12px;font-size:14px;display:flex;gap:9px;align-items:flex-start}
+.alert{padding:13px 16px;border-radius:14px;margin-bottom:14px;font-size:16px;display:flex;gap:10px;align-items:flex-start}
 .alert.err{background:var(--red-bg);color:#9a1f1f}.alert.ok{background:var(--green-bg);color:#0d6b42}.alert.info{background:var(--lb);color:var(--navy)}.alert.warn{background:var(--orange-bg);color:#8a4d00}
-.loading{padding:60px 0;text-align:center;color:var(--muted)}
-.loader{width:34px;height:34px;border:3px solid var(--lb-2);border-top-color:var(--navy);border-radius:50%;animation:sp .8s linear infinite;margin:0 auto 12px}
-.slip-img{max-width:100%;border-radius:10px;border:1px solid var(--line);display:block;margin:0 auto}
-.preview{margin-top:8px}.preview img{max-height:220px;border-radius:10px;border:1px solid var(--line)}
-pre.code{background:#0f1834;color:#d7e0ff;padding:12px;border-radius:10px;overflow:auto;font-size:12.5px;max-height:220px;margin:0}
-.diff{font-size:13px}.diff td{vertical-align:top}.diff .old{color:var(--red);text-decoration:line-through}.diff .new{color:var(--green)}
-.timeline{border-left:2px solid var(--lb-2);margin-left:8px;padding-left:16px}
-.timeline .it{position:relative;margin-bottom:14px}.timeline .it::before{content:'';position:absolute;left:-23px;top:5px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--navy-3)}
-.notif{display:flex;gap:12px;padding:12px;border-radius:12px;border:1px solid var(--line);margin-bottom:9px;background:#fff;cursor:pointer}
+.loading{padding:70px 0;text-align:center;color:var(--muted)}
+.loader{width:40px;height:40px;border:4px solid var(--lb-2);border-top-color:var(--navy);border-radius:50%;animation:sp .8s linear infinite;margin:0 auto 14px}
+.slip-img{max-width:100%;border-radius:14px;border:1px solid var(--line);display:block;margin:0 auto}
+.preview{margin-top:8px}.preview img{max-height:240px;border-radius:14px;border:1px solid var(--line)}
+pre.code{background:#0f1834;color:#d7e0ff;padding:14px;border-radius:14px;overflow:auto;font-size:14px;max-height:240px;margin:0}
+.diff{font-size:14.5px}.diff td{vertical-align:top}.diff .old{color:var(--red);text-decoration:line-through}.diff .new{color:var(--green)}
+.timeline{border-left:2px solid var(--lb-2);margin-left:8px;padding-left:18px}
+.timeline .it{position:relative;margin-bottom:16px}.timeline .it::before{content:'';position:absolute;left:-26px;top:6px;width:14px;height:14px;border-radius:50%;background:#fff;border:3px solid var(--navy-3)}
+.notif{display:flex;gap:14px;padding:14px;border-radius:16px;border:1px solid var(--line);margin-bottom:10px;background:#fff;cursor:pointer;align-items:flex-start}
 .notif:hover{border-color:var(--lb-2)}
-.notif .ni{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;flex:none}
-.notif.danger .ni{background:var(--red-bg);color:var(--red)}.notif.warning .ni{background:var(--orange-bg);color:var(--orange)}.notif.info .ni{background:var(--sky-bg);color:var(--sky)}.notif.success .ni{background:var(--green-bg);color:var(--green)}.notif.summary .ni{background:var(--pink);color:var(--pink-3)}
-.dropdown{position:absolute;right:16px;top:58px;width:min(380px,calc(100vw - 24px));max-height:70vh;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 14px 40px rgba(16,24,40,.18);padding:12px;z-index:60}
-.checklist .ck{display:flex;gap:11px;align-items:flex-start;padding:10px 0;border-bottom:1px dashed var(--line)}
+.notif .ni{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;flex:none}
+.notif.danger .ni{background:var(--red-bg);color:var(--red)}.notif.warning .ni{background:var(--orange-bg);color:var(--orange)}.notif.info .ni{background:var(--sky-bg);color:var(--sky)}.notif.success .ni{background:var(--green-bg);color:var(--green)}
+.checklist .ck{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px dashed var(--line)}
 .checklist .ck:last-child{border-bottom:0}
-.ck .st{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;flex:none;font-size:13px;font-weight:700;color:#fff;background:#c3cad6}
+.ck .st{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;flex:none;font-size:14px;font-weight:700;color:#fff;background:#c3cad6}
 .ck.ok .st{background:var(--green)}.ck.err .st{background:var(--red)}.ck.warn .st{background:var(--orange)}.ck.run .st{background:var(--blue)}
-.ck b{display:block;font-weight:600}.ck span{font-size:13px;color:var(--muted)}
+.ck b{display:block;font-weight:600}.ck span{font-size:15px;color:var(--muted)}
 .chart-box{position:relative;width:100%}
-.chart-tip{position:absolute;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:7px 10px;border-radius:8px;white-space:nowrap;transform:translate(-50%,-110%);display:none;z-index:5}
-.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-top:6px}.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
-
-/* ---------- auth / setup ---------- */
-.auth{min-height:100vh;display:grid;grid-template-columns:1.05fr 1fr}
-.auth-side{background:linear-gradient(150deg,var(--navy) 0%,var(--navy-3) 75%,#6a5bb5 100%);color:#fff;padding:48px;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden}
-.auth-side::before{content:'';position:absolute;width:420px;height:420px;border-radius:50%;background:rgba(246,191,208,.16);right:-140px;bottom:-140px}
-.auth-side::after{content:'';position:absolute;width:200px;height:200px;border-radius:50%;background:rgba(255,255,255,.06);left:-60px;top:120px}
-.auth-side>*{position:relative;z-index:1}
-.auth-side h1{font-size:34px;line-height:1.25;margin:0 0 12px}.auth-side p{color:#cdd6f6;font-size:16px;max-width:460px}
-.feat{display:grid;gap:12px;margin-top:28px}.feat div{display:flex;gap:12px;align-items:center;color:#e5eafc}.feat .ic{color:var(--pink-2)}
-.auth-main{display:flex;align-items:center;justify-content:center;padding:32px 20px;background:#fff}
-.auth-box{width:100%;max-width:420px}
-.auth-box h2{font-size:26px;color:var(--navy);margin:0 0 4px}
-.setup-wrap{max-width:1080px;margin:0 auto;padding:32px 20px}
-.setup-grid{display:grid;grid-template-columns:1.1fr 1fr;gap:20px;align-items:start}
+.chart-tip{position:absolute;pointer-events:none;background:var(--ink);color:#fff;font-size:14px;padding:8px 12px;border-radius:10px;white-space:nowrap;transform:translate(-50%,-110%);display:none;z-index:5}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:14.5px;color:var(--muted);margin-top:8px}.legend i{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:6px;vertical-align:-1px}
+.login-wrap{max-width:480px;margin:30px auto}.login-wrap .card{padding:30px}
 .steps{counter-reset:s;list-style:none;padding:0;margin:0}
-.steps li{counter-increment:s;position:relative;padding:0 0 16px 44px}
-.steps li::before{content:counter(s);position:absolute;left:0;top:0;width:30px;height:30px;border-radius:50%;background:var(--navy);color:#fff;display:grid;place-items:center;font-weight:700;font-size:14px}
-.steps li>b{display:block;color:var(--navy)}
-.steps li span{color:#475467;font-size:14px}
-kbd{background:var(--gray-bg);border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:0 6px;font-family:inherit;font-size:13px}
-.login-wrap{max-width:460px;margin:24px auto}
-.login-wrap .card{padding:26px}
-.ready-opt{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px;border:1px solid var(--line);border-radius:12px;margin-top:10px}
+.steps li{counter-increment:s;position:relative;padding:0 0 18px 50px}
+.steps li::before{content:counter(s);position:absolute;left:0;top:0;width:34px;height:34px;border-radius:50%;background:var(--navy);color:#fff;display:grid;place-items:center;font-weight:700;font-size:15px}
+.steps li>b{display:block;color:var(--navy);font-size:17px}
+.steps li span{color:#475467;font-size:15.5px}
+kbd{background:var(--gray-bg);border:1px solid var(--line);border-bottom-width:2px;border-radius:7px;padding:0 7px;font-family:inherit;font-size:14.5px}
+.ready-opt{display:flex;gap:14px;align-items:center;justify-content:space-between;padding:14px;border:1px solid var(--line);border-radius:16px;margin-top:12px}
 .ready-opt .btn{flex:none}
-.ic.big{width:44px;height:44px;color:#b7c3dc;display:block;margin:0 auto 6px}
-.sidebar .avatar .ic{width:18px;height:18px}
-.help h3{color:var(--navy);margin:22px 0 8px}.help h3:first-child{margin-top:0}.help li{margin-bottom:5px}
+.ic.big{width:52px;height:52px;color:#b7c3dc;display:block;margin:0 auto 8px}
+.sidebar .avatar .ic{width:20px;height:20px}
+.dlist .di{display:flex;align-items:center;gap:14px;padding:14px 16px;border:1px solid var(--line);border-radius:16px;margin-bottom:10px;background:#fff}
+.dlist .di .grow b{display:block;font-size:17px}.dlist .di .grow span{font-size:14.5px;color:var(--muted)}
+.dlist .si{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;background:var(--lb);color:var(--navy);flex:none}.dlist .si .ic{width:22px;height:22px}
+.dlist .di.off{background:#f8f9fc}.dlist .di.off .si{background:var(--gray-bg);color:#98a2b3}.dlist .di.off .grow b{color:var(--muted)}
+.dlist .mv{display:flex;flex-direction:column;gap:4px}
+.dlist .mv .btn{min-height:32px;min-width:40px;padding:2px 8px}
+.help h3{color:var(--navy);margin:24px 0 8px;font-size:20px}.help h3:first-child{margin-top:0}.help li{margin-bottom:6px}
 
 /* ---------- responsive ---------- */
-@media (max-width:1100px){.layout-2{grid-template-columns:1fr}.setup-grid{grid-template-columns:1fr}}
+@media (max-width:1180px){.layout-2{grid-template-columns:1fr}}
 @media (max-width:1024px){
-  .sidebar{transform:translateX(-100%)}
+  .sidebar{transform:translateX(-100%);box-shadow:var(--shadow-lg)}
   body.nav-open .sidebar{transform:none}
   body.nav-open .overlay{display:block}
   .main{margin-left:0}
   #menuBtn{display:inline-flex}
-  .auth{grid-template-columns:1fr}.auth-side{padding:28px 24px}.auth-side h1{font-size:24px}.feat{display:none}
+  .bottom-nav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:45;background:rgba(255,255,255,.96);backdrop-filter:blur(10px);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom));justify-content:space-around}
+  .bottom-nav a{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;color:var(--muted);font-size:12.5px;font-weight:600;border-radius:12px;text-decoration:none;min-width:0}
+  .bottom-nav a span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  .bottom-nav a .ic{width:24px;height:24px}
+  .bottom-nav a.active{color:var(--navy);background:var(--lb)}
+  .content{padding-bottom:110px}
+  #toasts{bottom:96px}
 }
-@media (max-width:640px){
-  .content{padding:14px}.topbar{padding:0 12px;height:58px}.topbar h1{font-size:17px}
+@media (max-width:700px){
+  body{font-size:16.5px}
+  .dlist .di{flex-wrap:wrap}.dlist .si{display:none}
+  .content{padding:16px 14px 110px}.topbar{padding:0 10px;height:64px}.topbar h1{font-size:19px}
   .sync span{display:none}
   .grid2,.grid3{grid-template-columns:1fr}
-  .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-  .stat{padding:12px;flex-direction:column;gap:8px}.stat .sv{font-size:18px}.stat .si{width:34px;height:34px}
-  .modal-bg{padding:0;align-items:flex-end}.modal{border-radius:18px 18px 0 0;max-height:94vh;overflow:auto}
-  .modal-f{border-radius:0}
-  .toolbar select.input{flex:1;min-width:130px}
-  .hero{padding:18px}.hero h2{font-size:19px}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .stat{padding:14px;flex-direction:column;gap:8px}.stat .sv{font-size:22px}.stat .si{width:40px;height:40px}.stat .sl{font-size:14px}
+  .modal-bg{padding:0;align-items:flex-end}.modal{border-radius:24px 24px 0 0;max-height:94vh;overflow:auto}.modal-f{border-radius:0;position:sticky;bottom:0}
+  .modal-f .btn{flex:1}
+  .toolbar .search{min-width:100%}.toolbar select.input{flex:1;min-width:140px}.toolbar .btn{flex:1}
+  .hero{padding:22px 20px;border-radius:20px}.hero h2{font-size:22px}.hero p{font-size:15px}.hero .row{width:100%}.hero .btn{flex:1}
   .share-grid{grid-template-columns:1fr}
-  table.t{font-size:13.5px}table.t th,table.t td{padding:8px 10px}
-  .card{padding:14px}
+  .card{padding:18px;border-radius:18px}
+  .card-head .row{width:100%}
+  /* ตารางกลายเป็นการ์ดบนมือถือ */
+  .table-wrap.stack{border:0;background:transparent;overflow:visible}
+  table.t.stack,table.t.stack tbody,table.t.stack tr,table.t.stack td,table.t.stack tfoot{display:block;width:100%}
+  table.t.stack thead{display:none}
+  table.t.stack tr{background:#fff;border:1px solid var(--line);border-radius:16px;padding:8px 16px;margin-bottom:12px;box-shadow:var(--shadow)}
+  table.t.stack td{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:8px 0;border-bottom:1px dashed #edf1f6;text-align:right!important;white-space:normal}
+  table.t.stack td:last-child{border-bottom:0}
+  table.t.stack td::before{content:attr(data-label);color:var(--muted);font-size:14px;font-weight:500;text-align:left;flex:none;max-width:45%}
+  table.t.stack td[data-label=""]::before{display:none}
+  table.t.stack td.actions{justify-content:flex-end;flex-wrap:wrap;padding-top:12px}
+  table.t.stack tbody tr:hover td{background:transparent}
+  table.t.stack tfoot tr{background:var(--lb)}
+  table.t.stack tfoot td::before{display:none}
+  .ready-opt{flex-direction:column;align-items:stretch}
 }
-@media print{.sidebar,.topbar,.no-print{display:none!important}.main{margin:0}}
+@media print{.sidebar,.topbar,.bottom-nav,.no-print{display:none!important}.main{margin:0}}
 </style>
 </head>
 <body>
@@ -246,10 +279,12 @@ kbd{background:var(--gray-bg);border:1px solid var(--line);border-bottom-width:2
 <div id="app">
   <aside class="sidebar" id="sidebar">
     <div class="brand"><div class="logo">ว</div><div><b id="brandName">ระบบบริหารจัดการวงแชร์</b><span id="brandRole"></span></div></div>
+    <div class="mode-switch" id="modeSwitch" role="tablist" aria-label="สลับโหมด"><button data-mode="view" role="tab">ICON:eye ดูสถานะ</button><button data-mode="manage" role="tab">ICON:settings จัดการระบบ</button></div>
     <nav class="nav" id="nav"></nav>
     <div class="side-user"><div class="avatar" id="sideAvatar">?</div><div class="who"><b id="sideName"></b><span id="sideUser"></span></div></div>
   </aside>
   <div class="overlay" id="overlay"></div>
+  <nav class="bottom-nav" id="bottomNav" aria-label="เมนูหลัก"></nav>
   <div class="main">
     <header class="topbar">
       <button class="btn ghost icon" id="menuBtn" aria-label="เมนู">ICON:menu</button>
@@ -282,9 +317,13 @@ kbd{background:var(--gray-bg);border:1px solid var(--line);border-bottom-width:2
  * =====================================================================
  */
 
-var APP_VERSION = '2.1.0';
+var APP_VERSION = '2.2.0';
 var TZ = 'Asia/Bangkok';
 var MAX_SLIP_BYTES = 4 * 1024 * 1024;
+
+// การแสดงผลหน้าสมาชิก (ผู้จัดการระบบเปิด/ปิด และเลื่อนลำดับได้ในเมนู "การแสดงผลหน้าสมาชิก")
+var DISPLAY_BLOCKS = ['stats', 'shares', 'unpaid', 'chart'];
+var DEFAULT_DISPLAY = { blocks: [{ key: 'stats', on: true }, { key: 'shares', on: true }, { key: 'unpaid', on: true }, { key: 'chart', on: true }], show_amounts: true, show_channel: true, page_status: true, page_mystatus: true, announcement: '' };
 
 var DEFAULT_TEMPLATE = 'แจ้งเตือนการชำระค่าแชร์\nเรียน คุณ{name}\n\nวงแชร์: {share}\nรอบเดือน: {period}\nยอดชำระ: {amount} บาท\nกำหนดชำระ: {due}\n\nขณะนี้ยังไม่พบข้อมูลการชำระเงิน กรุณาดำเนินการภายในกำหนด';
 
@@ -309,6 +348,8 @@ var ACTIONS = {
   overview: { pub: true, fn: apiOverview },
   shareStatus: { pub: true, fn: apiShareStatus },
   memberStatus: { pub: true, fn: apiMemberStatus },
+  getDisplay: { fn: apiGetDisplay },
+  saveDisplay: { fn: apiSaveDisplay, write: true },
 
   dashboard: { fn: apiDashboard },
   lookups: { fn: apiLookups },
@@ -480,6 +521,21 @@ function setConfig_(key, value) {
   if (r) { r.value = String(value); r.updated_at = now_(); save_('Config', r); }
   else insert_('Config', { key: key, value: String(value), updated_at: now_() });
 }
+function display_() {
+  var c = config_(), d = {}, k;
+  for (k in DEFAULT_DISPLAY) d[k] = DEFAULT_DISPLAY[k];
+  try { var x = JSON.parse(c.public_layout || '{}'); for (k in x) if (k in d) d[k] = x[k]; } catch (e) { }
+  var seen = {}, blocks = [];
+  (Array.isArray(d.blocks) ? d.blocks : []).forEach(function (b) { if (b && DISPLAY_BLOCKS.indexOf(b.key) >= 0 && !seen[b.key]) { seen[b.key] = 1; blocks.push({ key: b.key, on: b.on !== false }); } });
+  DISPLAY_BLOCKS.forEach(function (key) { if (!seen[key]) blocks.push({ key: key, on: true }); });
+  d.blocks = blocks; d.show_amounts = d.show_amounts !== false; d.show_channel = d.show_channel !== false;
+  d.page_status = d.page_status !== false; d.page_mystatus = d.page_mystatus !== false; d.announcement = str_(d.announcement, 1000);
+  return d;
+}
+function hiddenShares_() { try { var a = JSON.parse(config_().public_hidden_shares || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+function publicShares_() { var h = hiddenShares_(); return rows_('Shares').filter(function (s) { return s.status !== 'closed' && h.indexOf(s.share_id) < 0; }); }
+function stripMoney_(o, keys) { keys.forEach(function (k) { delete o[k]; }); return o; }
+
 function markChange_() { try { setConfig_('last_change', now_() + '#' + Utilities.getUuid().substr(0, 6)); } catch (e) { } }
 function initialized_() { var ss = getSS_(false); return !!(ss && ss.getSheetByName('Config') && config_().initialized === 'yes'); }
 function requireInit_() {
@@ -593,53 +649,71 @@ function apiPing() {
   return {
     app: 'share-management-system', version: APP_VERSION, initialized: initialized, has_spreadsheet: !!ss, sheets: sheets,
     server_time: now_(), timezone: TZ, system_name: c.system_name || 'ระบบบริหารจัดการวงแชร์', manager_name: c.manager_name || '',
-    db_version: c.version || ''
+    db_version: c.version || '', display: initialized ? display_() : null
   };
 }
 function apiPulse() { requireInit_(); return { last_change: config_().last_change || '', server_time: now_() }; }
 
 function apiOverview() {
   requireInit_();
-  var shares = rows_('Shares').filter(function (s) { return s.status !== 'closed'; }), cur = curPeriod_(), c = config_();
-  var ms = rows_('Memberships'), pays = rows_('Payments'), dues = computeDues_(shares, {});
+  var disp = display_(), shares = publicShares_(), cur = curPeriod_(), c = config_();
+  var ms = rows_('Memberships'), pays = rows_('Payments'), dues = computeDues_(shares, {}), memIdx = indexBy_(rows_('Members'), 'member_id');
   var list = shares.map(function (s) {
-    var o = shareOut_(s, ms, pays), d = dues.filter(function (x) { return x.share_id === s.share_id; });
-    var st = periodStats_(d, cur);
-    return {
+    var o = shareOut_(s, ms, pays), d = dues.filter(function (x) { return x.share_id === s.share_id; }), st = periodStats_(d, cur);
+    var out = {
       share_id: o.share_id, name: o.name, status: o.status, member_count: o.member_count, total_hands: o.total_hands, hands_used: o.hands_used,
       amount_per_hand: o.amount_per_hand, due_day: o.due_day, start_period: o.start_period, end_period: o.end_period, total_rounds: o.total_rounds,
-      current_round: o.current_round, payment_channel: o.payment_channel, conditions: o.conditions, monthly_expected: o.monthly_expected,
+      current_round: o.current_round, payment_channel: disp.show_channel ? o.payment_channel : '', conditions: o.conditions, monthly_expected: o.monthly_expected,
       this_period: { due_date: dueDate_(cur, s.due_day), paid_members: st.paid_members, unpaid_members: st.unpaid_members, received: st.received, due: st.due },
       overdue_members: Object.keys(d.filter(function (x) { return x.is_overdue; }).reduce(function (a, x) { a[x.member_id] = 1; return a; }, {})).length
     };
+    if (!disp.show_amounts) { stripMoney_(out, ['amount_per_hand', 'monthly_expected']); stripMoney_(out.this_period, ['received', 'due']); }
+    return out;
   });
   var members = {};
   ms.forEach(function (m) { if (m.status === 'active' && list.some(function (s) { return s.share_id === m.share_id; })) members[m.member_id] = 1; });
-  var memIdx = indexBy_(rows_('Members'), 'member_id');
   var names = Object.keys(members).map(function (id) { return { member_id: id, name: (memIdx[id] || {}).name || '-' }; }).sort(function (a, b) { return a.name < b.name ? -1 : 1; });
-  return { system_name: c.system_name, manager_name: c.manager_name || '', period: cur, today: today_(), shares: list, members: names };
+  var st = periodStats_(dues, cur), overdue = dues.filter(function (x) { return x.is_overdue; });
+  var stats = { share_count: list.length, member_count: names.length, paid_members: st.paid_members, unpaid_members: st.unpaid_members, overdue_items: overdue.length, overdue_members: Object.keys(overdue.reduce(function (a, x) { a[x.member_id] = 1; return a; }, {})).length };
+  if (disp.show_amounts) { stats.due_this_month = st.due; stats.received_this_month = st.received; stats.outstanding_this_month = st.outstanding; }
+  var unpaid = dues.filter(function (x) { return x.outstanding > 0 && (x.period === cur || x.is_overdue); }).sort(function (a, b) { return a.due_date < b.due_date ? -1 : 1; })
+    .map(function (x) { var o = { share_id: x.share_id, share_name: x.share_name, member_id: x.member_id, member_name: x.member_name, round_no: x.round_no, period: x.period, due_date: x.due_date, status: x.status, is_overdue: x.is_overdue }; if (disp.show_amounts) o.outstanding = x.outstanding; return o; });
+  var chart = chartSeries_(dues, 6);
+  if (!disp.show_amounts) chart = chart.map(function (x) { var rows = dues.filter(function (d) { return d.period === x.period; }); var paidM = rows.filter(function (d) { return d.status === 'paid'; }).length; return { period: x.period, paid_items: paidM, unpaid_items: rows.length - paidM }; });
+  return { system_name: c.system_name, manager_name: c.manager_name || '', period: cur, today: today_(), display: disp, stats: stats, shares: list, members: names, unpaid: unpaid, chart: chart };
 }
 
 function apiShareStatus(d) {
   requireInit_();
+  var disp = display_();
+  if (!disp.page_status) fail('ผู้จัดการระบบปิดการแสดงหน้าสถานะรายวงไว้', 403);
   var s = findById_('Shares', d.share_id);
-  if (!s) fail('ไม่พบวงแชร์', 404);
+  if (!s || s.status === 'closed' || hiddenShares_().indexOf(s.share_id) >= 0) fail('ไม่พบวงแชร์', 404);
   var o = shareOut_(s, rows_('Memberships'), rows_('Payments')), mem = indexBy_(rows_('Members'), 'member_id');
   var dues = computeDues_([s], {}).map(publicRow_);
   var members = rows_('Memberships').filter(function (m) { return m.share_id === s.share_id && m.status === 'active'; })
     .map(function (m) { return { member_id: m.member_id, name: (mem[m.member_id] || {}).name || '-', hands: num_(m.hands), monthly: money_(num_(m.hands) * num_(s.amount_per_hand)) }; })
     .sort(function (a, b) { return a.name < b.name ? -1 : 1; });
   delete o.expected_to_date; delete o.collected; delete o.outstanding_to_date;
-  return { share: o, members: members, dues: dues, period: curPeriod_(), today: today_() };
+  if (!disp.show_channel) o.payment_channel = '';
+  if (!disp.show_amounts) {
+    stripMoney_(o, ['amount_per_hand', 'monthly_total', 'monthly_expected']);
+    members.forEach(function (m) { delete m.monthly; });
+    dues.forEach(function (x) { stripMoney_(x, ['due', 'paid', 'outstanding']); });
+  }
+  return { share: o, members: members, dues: dues, period: curPeriod_(), today: today_(), display: disp };
 }
 
 function apiMemberStatus(d) {
   requireInit_();
+  var disp = display_();
+  if (!disp.page_mystatus) fail('ผู้จัดการระบบปิดการแสดงหน้าค้นหาสถานะของฉันไว้', 403);
+  var hidden = hiddenShares_();
   var m = findById_('Members', d.member_id);
   if (!m || m.status === 'deleted') fail('ไม่พบรายชื่อสมาชิก', 404);
   var mine = {};
   rows_('Memberships').forEach(function (x) { if (x.member_id === m.member_id && x.status === 'active') mine[x.share_id] = num_(x.hands); });
-  var shares = rows_('Shares').filter(function (s) { return mine[s.share_id] !== undefined && s.status !== 'closed'; });
+  var shares = rows_('Shares').filter(function (s) { return mine[s.share_id] !== undefined && s.status !== 'closed' && hidden.indexOf(s.share_id) < 0; });
   var dues = computeDues_(shares, { memberId: m.member_id, includeNext: true }).map(publicRow_);
   var cur = curPeriod_(), past = dues.filter(function (x) { return !x.upcoming; }), month = past.filter(function (x) { return x.period === cur; });
   var outs = dues.filter(function (x) { return x.outstanding > 0; }).sort(function (a, b) { return a.due_date < b.due_date ? -1 : 1; });
@@ -647,7 +721,7 @@ function apiMemberStatus(d) {
   if (past.length) status = past.some(function (x) { return x.is_overdue; }) ? 'overdue' : (past.some(function (x) { return x.outstanding > 0; }) ? 'unpaid' : 'paid');
   return {
     member: { member_id: m.member_id, name: m.name }, period: cur, today: today_(),
-    shares: shares.map(function (s) { return { share_id: s.share_id, name: s.name, hands: mine[s.share_id], monthly: money_(mine[s.share_id] * num_(s.amount_per_hand)), due_day: num_(s.due_day), payment_channel: s.payment_channel, current_round: currentRound_(s), total_rounds: num_(s.total_rounds) }; }),
+    shares: shares.map(function (s) { return { share_id: s.share_id, name: s.name, hands: mine[s.share_id], monthly: money_(mine[s.share_id] * num_(s.amount_per_hand)), due_day: num_(s.due_day), payment_channel: disp.show_channel ? s.payment_channel : '', current_round: currentRound_(s), total_rounds: num_(s.total_rounds) }; }),
     summary: { share_count: shares.length, due_this_month: sum_(month, 'due'), paid_this_month: sum_(month, 'paid'), outstanding_total: sum_(past, 'outstanding'), paid_total: sum_(past, 'paid'), next_due: outs.length ? { date: outs[0].due_date, share_name: outs[0].share_name, amount: outs[0].outstanding } : null, status: status },
     dues: dues
   };
@@ -1082,6 +1156,22 @@ function apiSaveConfig(d, actor) {
   audit_(actor, 'UPDATE_CONFIG', 'config', '', '', { system_name: before.system_name, manager_name: before.manager_name, reminder_days_before: before.reminder_days_before }, { system_name: name, manager_name: str_(d.manager_name, 60), reminder_days_before: days });
   return apiGetConfig();
 }
+function apiGetDisplay() {
+  var h = hiddenShares_();
+  return { display: display_(), shares: rows_('Shares').map(function (s) { return { share_id: s.share_id, name: s.name, status: s.status, hidden: h.indexOf(s.share_id) >= 0 }; }) };
+}
+function apiSaveDisplay(d, actor) {
+  var before = { display: display_(), hidden: hiddenShares_() }, src = d.display || {};
+  var blocks = Array.isArray(src.blocks) ? src.blocks : [], seen = {}, clean = [];
+  blocks.forEach(function (b) { if (b && DISPLAY_BLOCKS.indexOf(b.key) >= 0 && !seen[b.key]) { seen[b.key] = 1; clean.push({ key: b.key, on: !!b.on }); } });
+  DISPLAY_BLOCKS.forEach(function (k) { if (!seen[k]) clean.push({ key: k, on: true }); });
+  var disp = { blocks: clean, show_amounts: !!src.show_amounts, show_channel: !!src.show_channel, page_status: !!src.page_status, page_mystatus: !!src.page_mystatus, announcement: str_(src.announcement, 1000) };
+  var ids = indexBy_(rows_('Shares'), 'share_id'), hidden = (Array.isArray(d.hidden_shares) ? d.hidden_shares : []).filter(function (id) { return ids[id]; });
+  setConfig_('public_layout', JSON.stringify(disp)); setConfig_('public_hidden_shares', JSON.stringify(hidden));
+  audit_(actor, 'UPDATE_DISPLAY', 'config', '', '', { blocks: before.display.blocks, hidden: before.hidden }, { blocks: clean, hidden: hidden, show_amounts: disp.show_amounts });
+  return apiGetDisplay();
+}
+
 function apiSystemCheck() {
   var ping = apiPing(), ss = getSS_(false), counts = {};
   Object.keys(SCHEMA).forEach(function (n) { try { counts[n] = rows_(n).length; } catch (e) { counts[n] = -1; } });
@@ -1117,7 +1207,7 @@ function authorize() { getSS_(true); DriveApp.getRootFolder(); CacheService.getS
    ส่วนที่ 1 ดูสถานะการชำระ (ไม่ต้องเข้าสู่ระบบ) · ส่วนที่ 2 ส่วนจัดการของท้าวแชร์
    ข้อมูลทั้งหมดเก็บใน Google Sheet ผ่าน Google Apps Script Web App
    ===================================================================== */
-const APP_VERSION = '2.1.0';
+const APP_VERSION = '2.2.0';
 // ค่าที่ฝังในไฟล์ (สร้างจากเมนู "ตั้งค่าฐานข้อมูล" → "ไฟล์ HTML พร้อมใช้งาน")
 const EMBEDDED_API_URL = '';
 const EMBEDDED_VIEW_ONLY = false;
@@ -1204,7 +1294,7 @@ const TXSTATUS = { confirmed: 'บันทึกแล้ว', void: 'ยกเ
 const SHSTATUS = { active: 'กำลังดำเนินการ', suspended: 'ระงับชั่วคราว', closed: 'ปิดวงแล้ว' };
 const USTATUS = { active: 'ใช้งาน', inactive: 'ระงับ' };
 const chip = (st, map = STATUS) => `<span class="chip ${esc(st)}">${esc(map[st] || st)}</span>`;
-const ACTION_TH = { SETUP: 'ติดตั้งระบบ', UNLOCK_FAIL: 'กรอกรหัสส่วนจัดการผิด', SET_PIN: 'ตั้ง/เปลี่ยนรหัสส่วนจัดการ', REMOVE_PIN: 'ยกเลิกรหัสส่วนจัดการ', RECORD_PAYMENT: 'บันทึกการชำระเงิน', EDIT_PAYMENT: 'แก้ไขรายการชำระ', VOID_PAYMENT: 'ยกเลิกรายการชำระ', CREATE_SHARE: 'สร้างวงแชร์', UPDATE_SHARE: 'แก้ไขวงแชร์', SHARE_STATUS_ACTIVE: 'เปิดใช้งานวงแชร์', SHARE_STATUS_SUSPENDED: 'ระงับวงแชร์ชั่วคราว', SHARE_STATUS_CLOSED: 'ปิดวงแชร์', CREATE_MEMBER: 'เพิ่มสมาชิก', UPDATE_MEMBER: 'แก้ไขข้อมูลสมาชิก', ACTIVATE_MEMBER: 'เปิดใช้งานสมาชิก', DEACTIVATE_MEMBER: 'ระงับสมาชิก', DELETE_MEMBER: 'ลบสมาชิก', ADD_MEMBERSHIP: 'เพิ่มสมาชิกเข้าวง', UPDATE_MEMBERSHIP: 'แก้ไขจำนวนมือ', REMOVE_MEMBERSHIP: 'นำสมาชิกออกจากวง', LOG_REMINDER: 'ส่งข้อความทวงถาม', UPDATE_CONFIG: 'แก้ไขค่าระบบ', REPAIR_DATABASE: 'ซ่อมแซมฐานข้อมูล', BACKUP: 'สำรองข้อมูล' };
+const ACTION_TH = { SETUP: 'ติดตั้งระบบ', UPDATE_DISPLAY: 'ตั้งค่าการแสดงผลหน้าสมาชิก', UNLOCK_FAIL: 'กรอกรหัสส่วนจัดการผิด', SET_PIN: 'ตั้ง/เปลี่ยนรหัสส่วนจัดการ', REMOVE_PIN: 'ยกเลิกรหัสส่วนจัดการ', RECORD_PAYMENT: 'บันทึกการชำระเงิน', EDIT_PAYMENT: 'แก้ไขรายการชำระ', VOID_PAYMENT: 'ยกเลิกรายการชำระ', CREATE_SHARE: 'สร้างวงแชร์', UPDATE_SHARE: 'แก้ไขวงแชร์', SHARE_STATUS_ACTIVE: 'เปิดใช้งานวงแชร์', SHARE_STATUS_SUSPENDED: 'ระงับวงแชร์ชั่วคราว', SHARE_STATUS_CLOSED: 'ปิดวงแชร์', CREATE_MEMBER: 'เพิ่มสมาชิก', UPDATE_MEMBER: 'แก้ไขข้อมูลสมาชิก', ACTIVATE_MEMBER: 'เปิดใช้งานสมาชิก', DEACTIVATE_MEMBER: 'ระงับสมาชิก', DELETE_MEMBER: 'ลบสมาชิก', ADD_MEMBERSHIP: 'เพิ่มสมาชิกเข้าวง', UPDATE_MEMBERSHIP: 'แก้ไขจำนวนมือ', REMOVE_MEMBERSHIP: 'นำสมาชิกออกจากวง', LOG_REMINDER: 'ส่งข้อความทวงถาม', UPDATE_CONFIG: 'แก้ไขค่าระบบ', REPAIR_DATABASE: 'ซ่อมแซมฐานข้อมูล', BACKUP: 'สำรองข้อมูล' };
 const FIELD_TH = { amount: 'จำนวนเงิน', round_no: 'รอบ', period: 'รอบเดือน', status: 'สถานะ', note: 'หมายเหตุ', channel: 'ช่องทาง', name: 'ชื่อ', hands: 'จำนวนมือ', total_hands: 'จำนวนมือทั้งหมด', amount_per_hand: 'เงินต่อมือ', due_day: 'วันชำระ', start_period: 'เดือนเริ่มต้น', total_rounds: 'จำนวนรอบ', member_limit: 'จำนวนสมาชิก', payment_channel: 'ช่องทางชำระ', conditions: 'เงื่อนไข', phone: 'โทรศัพท์', line_id: 'LINE ID', email: 'อีเมล', username: 'ชื่อผู้ใช้', manager_id: 'ท้าวแชร์', permissions: 'สิทธิ์', reject_reason: 'เหตุผลปฏิเสธ', confirmed_at: 'วันที่ยืนยัน', edit_count: 'จำนวนครั้งที่แก้ไข', system_name: 'ชื่อระบบ', reminder_days_before: 'แจ้งเตือนล่วงหน้า (วัน)', reminder_template: 'ข้อความแจ้งเตือน', manager_name: 'ชื่อท้าวแชร์', paid_at: 'วันเวลาที่ชำระ', recorded_by: 'ผู้บันทึก' };
 
 class AppError extends Error { constructor(m, code) { super(m); this.code = code; } }
@@ -1289,7 +1379,8 @@ function periodOptions(sel, from = -24, to = 12, extra = '') {
 }
 function tableHTML(cols, rows, { empty = 'ไม่พบข้อมูล', foot = '', cls = '' } = {}) {
   if (!rows.length) return `<div class="table-wrap">${emptyHTML(empty)}</div>`;
-  return `<div class="table-wrap"><table class="t ${cls}"><thead><tr>${cols.map(c => `<th class="${c.cls || ''}">${c.h}</th>`).join('')}</tr></thead><tbody>${rows.map((r, i) => `<tr>${cols.map(c => `<td class="${c.cls || ''}">${c.v(r, i)}</td>`).join('')}</tr>`).join('')}</tbody>${foot ? `<tfoot>${foot}</tfoot>` : ''}</table></div>`;
+  const label = h => esc(String(h).replace(/<[^>]*>/g, '').trim());   // ใช้เป็นหัวข้อเมื่อแสดงแบบการ์ดบนมือถือ
+  return `<div class="table-wrap stack"><table class="t stack ${cls}"><thead><tr>${cols.map(c => `<th class="${c.cls || ''}">${c.h}</th>`).join('')}</tr></thead><tbody>${rows.map((r, i) => `<tr>${cols.map(c => `<td class="${c.cls || ''}" data-label="${label(c.h)}">${c.v(r, i)}</td>`).join('')}</tr>`).join('')}</tbody>${foot ? `<tfoot>${foot}</tfoot>` : ''}</table></div>`;
 }
 const statCard = (label, value, icon, color = '', sub = '', link = '') => `<div class="stat ${link ? 'link' : ''}" ${link ? `data-go="${esc(link)}"` : ''}><div class="si ${color}">${ic(icon)}</div><div style="min-width:0"><div class="sl">${esc(label)}</div><div class="sv num">${value}</div>${sub ? `<div class="ss">${sub}</div>` : ''}</div></div>`;
 function copyText(t) {
@@ -1653,30 +1744,43 @@ const dbReady = () => !!(API.url && S.info && S.info.initialized);
    APP SHELL
    ===================================================================== */
 const PAGES = {};
-const NAV = [
-  '—ส่วนที่ 1 · ดูสถานะการชำระ', ['overview', 'ภาพรวมวงแชร์', 'home'], ['status', 'สถานะการชำระรายวง', 'list'], ['mystatus', 'ค้นหาสถานะของฉัน', 'search'],
-  '—ส่วนที่ 2 · ส่วนจัดการท้าวแชร์', ['dashboard', 'แดชบอร์ด', 'grid'], ['shares', 'วงแชร์', 'layers'], ['members', 'สมาชิก', 'users'], ['payments', 'บันทึกการชำระ', 'check'], ['reminders', 'ติดตาม/ทวงถาม', 'send'], ['reports', 'รายงาน', 'chart'], ['audit', 'ประวัติการแก้ไข', 'clock'], ['settings', 'ตั้งค่าระบบ', 'settings'], ['setup', 'ตั้งค่าฐานข้อมูล', 'database'],
-  '—ช่วยเหลือ', ['help', 'คู่มือการใช้งาน', 'help']
-];
-const pageAllowed = id => PAGES[id] && !(EMBEDDED_VIEW_ONLY && (PAGES[id].sec === 'manage' || PAGES[id].sec === 'setup'));
+const NAV_VIEW = ['—ส่วนที่ 1 · ดูสถานะการชำระ', ['overview', 'แดชบอร์ดสรุปวง', 'home'], ['status', 'สถานะการชำระรายวง', 'list'], ['mystatus', 'ค้นหาสถานะของฉัน', 'search'], '—ช่วยเหลือ', ['help', 'คู่มือการใช้งาน', 'help']];
+const NAV_MANAGE = ['—ภาพรวม', ['dashboard', 'แดชบอร์ดท้าวแชร์', 'grid'], '—จัดการวงแชร์', ['shares', 'วงแชร์', 'layers'], ['members', 'สมาชิก', 'users'], ['payments', 'บันทึกการชำระ', 'check'], ['reminders', 'ติดตาม/ทวงถาม', 'send'], '—รายงาน', ['reports', 'รายงาน', 'chart'], ['audit', 'ประวัติการแก้ไข', 'clock'], '—ตั้งค่าระบบ', ['display', 'การแสดงผลหน้าสมาชิก', 'eye'], ['settings', 'ตั้งค่าระบบ', 'settings'], ['setup', 'ตั้งค่าฐานข้อมูล', 'database'], '—ช่วยเหลือ', ['help', 'คู่มือการใช้งาน', 'help']];
+const BOTTOM_VIEW = [['overview', 'สรุปวง', 'home'], ['status', 'สถานะรายวง', 'list'], ['mystatus', 'ของฉัน', 'search']];
+const BOTTOM_MANAGE = [['dashboard', 'แดชบอร์ด', 'grid'], ['shares', 'วงแชร์', 'layers'], ['payments', 'บันทึกชำระ', 'check'], ['members', 'สมาชิก', 'users']];
+const disp = () => (S.info && S.info.display) || { page_status: true, page_mystatus: true };
+const pageAllowed = id => {
+  const p = PAGES[id];
+  if (!p) return false;
+  if (EMBEDDED_VIEW_ONLY && (p.sec === 'manage' || p.sec === 'setup')) return false;
+  if (id === 'status' && disp().page_status === false) return false;
+  if (id === 'mystatus' && disp().page_mystatus === false) return false;
+  return true;
+};
 const defaultPage = () => API.url ? 'overview' : (EMBEDDED_VIEW_ONLY ? 'overview' : 'setup');
+const modeOf = id => { const sec = (PAGES[id] || {}).sec; return sec === 'manage' || sec === 'setup' ? 'manage' : (sec === 'help' ? (S.mode || 'view') : 'view'); };
 
 function buildShell() {
   const name = (S.info && S.info.system_name) || 'ระบบบริหารจัดการวงแชร์';
+  const mode = EMBEDDED_VIEW_ONLY ? 'view' : (S.mode || 'view');
   $('#brandName').textContent = name; document.title = name;
   $('#brandRole').textContent = EMBEDDED_VIEW_ONLY ? 'หน้าดูสถานะการชำระ' : (S.info && S.info.manager_name ? 'ท้าวแชร์: ' + S.info.manager_name : 'วงแชร์');
-  let skip = false;
-  $('#nav').innerHTML = NAV.map(n => {
-    if (typeof n === 'string') { skip = EMBEDDED_VIEW_ONLY && n.includes('ส่วนที่ 2'); return skip ? '' : `<div class="nav-sec">${esc(n.slice(1))}</div>`; }
-    if (skip) return '';
-    return `<a href="#/${n[0]}" data-page="${n[0]}">${ic(n[2])}<span>${esc(n[1])}</span></a>`;
-  }).join('');
-  $$('#nav a').forEach(a => a.classList.toggle('active', a.dataset.page === ((PAGES[S.page] || {}).nav || S.page)));
-  $('#sideAvatar').innerHTML = ic(EMBEDDED_VIEW_ONLY ? 'eye' : 'user');
-  $('#sideName').textContent = EMBEDDED_VIEW_ONLY ? 'โหมดดูสถานะ' : 'ส่วนจัดการท้าวแชร์';
-  $('#sideUser').textContent = EMBEDDED_VIEW_ONLY ? 'สำหรับสมาชิกในวง' : 'ผู้บันทึก: ' + actorName();
+  $('#modeSwitch').classList.toggle('hidden', EMBEDDED_VIEW_ONLY);
+  $$('#modeSwitch button').forEach(b => { b.classList.toggle('on', b.dataset.mode === mode); b.setAttribute('aria-selected', b.dataset.mode === mode); });
+  const items = (mode === 'manage' ? NAV_MANAGE : NAV_VIEW);
+  $('#nav').innerHTML = items.map(n => typeof n === 'string' ? `<div class="nav-sec">${esc(n.slice(1))}</div>` : (pageAllowed(n[0]) ? `<a href="#/${n[0]}" data-page="${n[0]}">${ic(n[2])}<span>${esc(n[1])}</span></a>` : '')).join('');
+  const bottom = (mode === 'manage' ? BOTTOM_MANAGE : BOTTOM_VIEW).filter(n => pageAllowed(n[0]));
+  $('#bottomNav').innerHTML = bottom.map(n => `<a href="#/${n[0]}" data-page="${n[0]}">${ic(n[2])}<span>${esc(n[1])}</span></a>`).join('')
+    + (mode === 'manage' ? `<a href="#" data-menu>${ic('menu')}<span>เมนูทั้งหมด</span></a>` : (EMBEDDED_VIEW_ONLY ? '' : `<a href="#/dashboard" data-page="__manage">${ic('settings')}<span>จัดการระบบ</span></a>`));
+  const cur = (PAGES[S.page] || {}).nav || S.page;
+  $$('#nav a, #bottomNav a').forEach(a => a.classList.toggle('active', a.dataset.page === cur));
+  $('#sideAvatar').innerHTML = ic(mode === 'manage' ? 'settings' : 'eye');
+  $('#sideName').textContent = EMBEDDED_VIEW_ONLY ? 'โหมดดูสถานะ' : (mode === 'manage' ? 'ส่วนจัดการระบบ' : 'ส่วนดูสถานะการชำระ');
+  $('#sideUser').textContent = EMBEDDED_VIEW_ONLY ? 'สำหรับสมาชิกในวง' : (mode === 'manage' ? 'ผู้บันทึก: ' + actorName() : 'สำหรับสมาชิกในวง');
   if (!API.url) setSync('');
 }
+$('#modeSwitch').onclick = e => { const b = e.target.closest('[data-mode]'); if (!b) return; goto(b.dataset.mode === 'manage' ? (dbReady() ? 'dashboard' : 'setup') : 'overview'); };
+$('#bottomNav').onclick = e => { const m = e.target.closest('[data-menu]'); if (m) { e.preventDefault(); document.body.classList.add('nav-open'); } };
 
 function parseHash() { const [p, qs] = location.hash.replace(/^#\/?/, '').split('?'); return { page: p, params: Object.fromEntries(new URLSearchParams(qs || '')) }; }
 function goto(hash) { if (location.hash === '#/' + hash) refreshPage(); else location.hash = '#/' + hash; }
@@ -1687,8 +1791,8 @@ async function navigate() {
   let id = page || defaultPage();
   if (!pageAllowed(id)) { history.replaceState(null, '', location.pathname + location.search + '#/' + defaultPage()); return navigate(); }
   const changed = S.page !== id || JSON.stringify(S.params) !== JSON.stringify(params);
-  S.page = id; S.params = params;
-  $$('#nav a').forEach(a => a.classList.toggle('active', a.dataset.page === (PAGES[id].nav || id)));
+  S.page = id; S.params = params; S.mode = modeOf(id);
+  buildShell();
   $('#pageTitle').textContent = PAGES[id].title;
   document.body.classList.remove('nav-open');
   if (changed) window.scrollTo(0, 0);
@@ -1746,25 +1850,50 @@ async function overviewData(force) { if (!S.ov || force) S.ov = await API.call('
 /* =====================================================================
    ส่วนที่ 1 — ดูสถานะการชำระ (ไม่ต้องเข้าสู่ระบบ)
    ===================================================================== */
+const BLOCK_TH = { stats: { t: 'สรุปตัวเลขภาพรวมเดือนนี้', d: 'จำนวนวง สมาชิก คนที่ชำระแล้ว/ยังไม่ชำระ และยอดเงิน', i: 'grid' }, shares: { t: 'การ์ดวงแชร์', d: 'รายละเอียดแต่ละวง รอบปัจจุบัน วันครบกำหนด ความคืบหน้า', i: 'layers' }, unpaid: { t: 'รายชื่อที่ยังไม่ชำระ', d: 'สมาชิกที่ยังไม่ชำระรอบนี้และที่เกินกำหนด', i: 'alert' }, chart: { t: 'กราฟการชำระรายเดือน', d: 'เปรียบเทียบยอด/จำนวนการชำระ 6 เดือนล่าสุด', i: 'chart' } };
+
 PAGES.overview = {
-  title: 'ภาพรวมวงแชร์', sec: 'view',
+  title: 'แดชบอร์ดสรุปวง', sec: 'view',
   async render(el, ctx) {
     const d = await overviewData(true);
     if (!ctx.alive()) return;
+    if (S.info && d.display) S.info.display = d.display;
+    buildShell();
     el.onclick = null;
+    const dp = d.display, st = d.stats, money_on = dp.show_amounts;
+    const blocks = {
+      stats: () => `<div class="stats">
+          ${statCard('วงแชร์ที่เปิดอยู่', st.share_count + ' วง', 'layers', '', st.member_count + ' สมาชิก')}
+          ${statCard('ชำระแล้วเดือนนี้', st.paid_members + ' คน', 'checkc', 'green', `จาก ${st.paid_members + st.unpaid_members} คน`)}
+          ${statCard('ยังไม่ชำระเดือนนี้', st.unpaid_members + ' คน', 'alert', st.unpaid_members ? 'red' : 'green')}
+          ${statCard('เกินกำหนด', st.overdue_members + ' คน', 'clock', st.overdue_members ? 'orange' : 'green', st.overdue_items + ' รายการ')}
+          ${money_on ? statCard('ยอดเก็บได้เดือนนี้', baht(st.received_this_month), 'wallet', 'pink', 'จากยอด ' + baht(st.due_this_month)) : ''}
+        </div>`,
+      shares: () => `<div class="section-title">${ic('layers')} วงแชร์</div><div class="share-grid">${d.shares.map(s => {
+          const tp = s.this_period, total = tp.paid_members + tp.unpaid_members, pct = total ? Math.round(tp.paid_members / total * 100) : 0;
+          return `<div class="card share-card"><div class="top"><div><h3>${esc(s.name)}</h3><div class="small muted">${fmtPeriod(s.start_period, true)} – ${fmtPeriod(s.end_period, true)}</div></div>${chip(s.status, SHSTATUS)}</div>
+            <div class="kv"><div><span>สมาชิก</span><b>${s.member_count} คน · ${s.hands_used} มือ</b></div>${money_on ? `<div><span>เงินต่อมือ</span><b>${baht(s.amount_per_hand)}</b></div>` : `<div><span>ชำระทุกวันที่</span><b>${s.due_day}</b></div>`}
+              <div><span>รอบปัจจุบัน</span><b>${s.current_round}/${s.total_rounds}</b></div><div><span>ครบกำหนดรอบนี้</span><b>${fmtDate(tp.due_date)}</b></div></div>
+            <div class="row between small"><span>เดือนนี้ชำระแล้ว <b>${tp.paid_members}/${total}</b> คน</span><span class="muted">${pct}%</span></div>
+            <div class="progress mt-s"><i style="width:${pct}%;background:var(--green)"></i></div>
+            ${s.overdue_members ? `<div class="small mt-s" style="color:var(--orange)">${ic('alert')} มีสมาชิกเกินกำหนด ${s.overdue_members} คน</div>` : ''}
+            ${s.payment_channel ? `<div class="alert info small mt" style="margin-bottom:0">${ic('wallet')}<div><b>ช่องทางชำระ:</b> ${esc(s.payment_channel)}</div></div>` : ''}
+            ${pageAllowed('status') ? `<div class="row mt"><a class="btn primary" href="#/status?share=${esc(s.share_id)}">${ic('list')} ดูสถานะการชำระ</a></div>` : ''}</div>`;
+        }).join('') || `<div class="card">${emptyHTML('ยังไม่มีวงแชร์ที่เปิดแสดง', 'layers')}</div>`}</div>`,
+      unpaid: () => `<div class="section-title">${ic('alert')} ยังไม่ชำระ / เกินกำหนด</div><div class="card">${tableHTML([
+          { h: 'ชื่อสมาชิก', v: r => pageAllowed('mystatus') ? `<a href="#/mystatus?member=${esc(r.member_id)}"><b>${esc(r.member_name)}</b></a>` : `<b>${esc(r.member_name)}</b>` },
+          { h: 'วงแชร์', v: r => esc(r.share_name) }, { h: 'รอบเดือน', v: r => fmtPeriod(r.period, true), cls: 'nowrap' },
+          ...(money_on ? [{ h: 'ยอดค้าง', v: r => `<b class="num" style="color:var(--red)">${baht(r.outstanding)}</b>`, cls: 'right' }] : []),
+          { h: 'ครบกำหนด', v: r => fmtDate(r.due_date), cls: 'nowrap' }, { h: 'สถานะ', v: r => chip(r.status) }
+        ], d.unpaid, { empty: 'ทุกคนชำระครบแล้ว 🎉' })}</div>`,
+      chart: () => `<div class="section-title">${ic('chart')} การชำระรายเดือน</div><div class="card">${money_on ? monthChart(d.chart)
+          : barChart(d.chart.map(c => ({ label: fmtPeriod(c.period, true), paid: c.paid_items, unpaid: c.unpaid_items })), [{ key: 'paid', label: 'ชำระแล้ว (รายการ)', color: '#0f8a55' }, { key: 'unpaid', label: 'ยังไม่ชำระ (รายการ)', color: '#e2608c' }])}</div>`
+    };
+    const on = dp.blocks.filter(b => b.on);
     el.innerHTML = `<div class="hero"><div><h2>${esc(d.system_name || 'วงแชร์')}</h2><p>${d.manager_name ? 'ท้าวแชร์: ' + esc(d.manager_name) + ' · ' : ''}รอบเดือน ${fmtPeriod(d.period)} · วันนี้ ${fmtDate(d.today)}</p></div>
-        <div class="row"><a class="btn pink" href="#/mystatus">${ic('search')} ค้นหาสถานะของฉัน</a></div></div>
-      <div class="share-grid">${d.shares.map(s => {
-        const tp = s.this_period, total = tp.paid_members + tp.unpaid_members, pct = total ? Math.round(tp.paid_members / total * 100) : 0;
-        return `<div class="card share-card"><div class="top"><div><h3>${esc(s.name)}</h3><div class="small muted">${fmtPeriod(s.start_period, true)} – ${fmtPeriod(s.end_period, true)}</div></div>${chip(s.status, SHSTATUS)}</div>
-          <div class="kv"><div><span>สมาชิก</span><b>${s.member_count} คน · ${s.hands_used} มือ</b></div><div><span>เงินต่อมือ</span><b>${baht(s.amount_per_hand)}</b></div>
-            <div><span>รอบปัจจุบัน</span><b>${s.current_round}/${s.total_rounds}</b></div><div><span>ครบกำหนดรอบนี้</span><b>${fmtDate(tp.due_date)}</b></div></div>
-          <div class="row between small"><span>เดือนนี้ชำระแล้ว <b>${tp.paid_members}/${total}</b> คน</span><span class="muted">${pct}%</span></div>
-          <div class="progress mt-s"><i style="width:${pct}%;background:var(--green)"></i></div>
-          ${s.overdue_members ? `<div class="small mt-s" style="color:var(--orange)">${ic('alert')} มีสมาชิกเกินกำหนด ${s.overdue_members} คน</div>` : ''}
-          ${s.payment_channel ? `<div class="alert info small mt" style="margin-bottom:0">${ic('wallet')}<div><b>ช่องทางชำระ:</b> ${esc(s.payment_channel)}</div></div>` : ''}
-          <div class="row mt"><a class="btn sm primary" href="#/status?share=${esc(s.share_id)}">${ic('list')} ดูสถานะการชำระ</a></div></div>`;
-      }).join('') || `<div class="card">${emptyHTML('ยังไม่มีวงแชร์', 'layers')}</div>`}</div>
+        ${pageAllowed('mystatus') ? `<div class="row"><a class="btn pink" href="#/mystatus">${ic('search')} ค้นหาสถานะของฉัน</a></div>` : ''}</div>
+      ${dp.announcement ? `<div class="announce">${ic('bell')}<div>${esc(dp.announcement)}</div></div>` : ''}
+      ${on.map((b, i) => `<div class="${i ? 'mt' : ''}">${blocks[b.key]()}</div>`).join('') || `<div class="card">${emptyHTML('ผู้จัดการระบบยังไม่ได้เปิดการแสดงผลส่วนใด', 'eye')}</div>`}
       <div class="legend mt"><span>${chip('paid')}</span><span>${chip('unpaid')}</span><span>${chip('overdue')}</span><span>${chip('partial')}</span></div>`;
   }
 };
@@ -1776,31 +1905,30 @@ PAGES.status = {
     const f = filt('status', { share: '', q: '' });
     if (ctx.params.share && !ctx.silent) f.share = ctx.params.share;
     if (!f.share || !ov.shares.some(s => s.share_id === f.share)) f.share = (ov.shares[0] || {}).share_id || '';
-    if (!f.share) { el.innerHTML = `<div class="card">${emptyHTML('ยังไม่มีวงแชร์', 'layers')}</div>`; return; }
+    if (!f.share) { el.innerHTML = `<div class="card">${emptyHTML('ยังไม่มีวงแชร์ที่เปิดแสดง', 'layers')}</div>`; return; }
     const d = await API.call('shareStatus', { share_id: f.share });
     if (!ctx.alive()) return;
-    const s = d.share, cur = d.period, rounds = Math.max(0, ...d.dues.map(x => x.round_no));
+    const s = d.share, cur = d.period, rounds = Math.max(0, ...d.dues.map(x => x.round_no)), money_on = !d.display || d.display.show_amounts;
     const curRows = d.dues.filter(x => x.period === cur), byMember = id => curRows.find(x => x.member_id === id);
     const members = d.members.filter(m => matchQ(f.q, m.name));
     const paidN = curRows.filter(x => x.status === 'paid').length;
-    el.innerHTML = `<div class="toolbar"><select class="input" data-f="share" style="min-width:220px">${ov.shares.map(x => opt(x.share_id, x.name, f.share)).join('')}</select>${searchBox(f.q, 'ค้นหาชื่อสมาชิก')}</div>
+    el.innerHTML = `<div class="toolbar"><select class="input" data-f="share" style="min-width:240px" aria-label="เลือกวงแชร์">${ov.shares.map(x => opt(x.share_id, x.name, f.share)).join('')}</select>${searchBox(f.q, 'ค้นหาชื่อสมาชิก')}</div>
       <div class="stats">${statCard('รอบปัจจุบัน', `${s.current_round}/${s.total_rounds}`, 'calendar', '', fmtPeriod(cur))}
-        ${statCard('ครบกำหนดรอบนี้', fmtDate(curRows[0] ? curRows[0].due_date : '') , 'clock', 'orange', 'ชำระทุกวันที่ ' + s.due_day)}
+        ${statCard('ครบกำหนดรอบนี้', fmtDate(curRows[0] ? curRows[0].due_date : ''), 'clock', 'orange', 'ชำระทุกวันที่ ' + s.due_day)}
         ${statCard('ชำระแล้ว (รอบนี้)', `${paidN}/${curRows.length} คน`, 'checkc', 'green')}
-        ${statCard('ยังไม่ชำระ (รอบนี้)', `${curRows.length - paidN} คน`, 'alert', 'red')}</div>
-      ${s.payment_channel ? `<div class="alert info small mt">${ic('wallet')}<div><b>ช่องทางการชำระเงิน:</b> ${esc(s.payment_channel)}${s.conditions ? `<br><b>เงื่อนไข:</b> ${esc(s.conditions)}` : ''}</div></div>` : ''}
+        ${statCard('ยังไม่ชำระ (รอบนี้)', `${curRows.length - paidN} คน`, 'alert', curRows.length - paidN ? 'red' : 'green')}</div>
+      ${s.payment_channel || s.conditions ? `<div class="alert info small mt">${ic('wallet')}<div>${s.payment_channel ? `<b>ช่องทางการชำระเงิน:</b> ${esc(s.payment_channel)}` : ''}${s.conditions ? `${s.payment_channel ? '<br>' : ''}<b>เงื่อนไข:</b> ${esc(s.conditions)}` : ''}</div></div>` : ''}
       <div class="card mt"><div class="card-head"><h2>สถานะรอบ ${fmtPeriod(cur)}</h2><span class="small muted">${esc(s.name)}</span></div>
       ${curRows.length ? tableHTML([
         { h: 'ลำดับ', v: (m, i) => i + 1, cls: 'center' },
-        { h: 'ชื่อสมาชิก', v: m => `<a href="#/mystatus?member=${esc(m.member_id)}"><b>${esc(m.name)}</b></a>` },
+        { h: 'ชื่อสมาชิก', v: m => pageAllowed('mystatus') ? `<a href="#/mystatus?member=${esc(m.member_id)}"><b>${esc(m.name)}</b></a>` : `<b>${esc(m.name)}</b>` },
         { h: 'จำนวนมือ', v: m => m.hands, cls: 'center' },
-        { h: 'ยอดที่ต้องชำระ', v: m => baht(m.monthly), cls: 'right num' },
-        { h: 'ชำระแล้ว', v: m => { const x = byMember(m.member_id); return x ? baht(x.paid) : '-'; }, cls: 'right num' },
+        ...(money_on ? [{ h: 'ยอดที่ต้องชำระ', v: m => baht(m.monthly), cls: 'right num' }, { h: 'ชำระแล้ว', v: m => { const x = byMember(m.member_id); return x ? baht(x.paid) : '-'; }, cls: 'right num' }] : []),
         { h: 'วันที่ชำระ', v: m => { const x = byMember(m.member_id); return x && x.last_paid_at ? fmtDate(x.last_paid_at) : '-'; }, cls: 'nowrap' },
         { h: 'เวลา', v: m => { const x = byMember(m.member_id); return x && x.last_paid_at ? fmtTime(x.last_paid_at) + ' น.' : '-'; }, cls: 'nowrap num' },
         { h: 'สถานะ', v: m => { const x = byMember(m.member_id); return x ? chip(x.status) : '-'; } }
       ], members, { empty: 'ไม่พบชื่อสมาชิก' }) : emptyHTML(s.status === 'active' ? 'ยังไม่ถึงรอบการชำระแรก' : 'วงแชร์นี้ไม่ได้อยู่ในช่วงเก็บเงิน', 'calendar')}</div>
-      <div class="card mt"><div class="card-head"><h2>ตารางการชำระทุกรอบ</h2></div>${matrixHTML(members, d.dues, s, rounds)}</div>`;
+      <div class="card mt"><div class="card-head"><h2>ตารางการชำระทุกรอบ</h2><span class="small muted">เลื่อนซ้าย-ขวาเพื่อดูทุกรอบ</span></div>${matrixHTML(members, d.dues, s, rounds)}</div>`;
     bindFilters(el, f);
   }
 };
@@ -1808,7 +1936,7 @@ function matrixHTML(members, dues, s, rounds) {
   if (!rounds) return emptyHTML('ยังไม่ถึงรอบการชำระแรก', 'calendar');
   const cols = Array.from({ length: rounds }, (_, i) => i + 1);
   return `<div class="table-wrap"><table class="t matrix"><thead><tr><th>สมาชิก</th>${cols.map(r => `<th>รอบ ${r}<div class="tiny muted">${fmtPeriod(periodAdd(s.start_period, r - 1), true)}</div></th>`).join('')}</tr></thead><tbody>
-    ${members.map(m => `<tr><td><b>${esc(m.name)}</b><div class="tiny muted">${m.hands} มือ</div></td>${cols.map(r => { const x = dues.find(q => q.member_id === m.member_id && q.round_no === r); return `<td>${x ? `<span class="cell ${x.status}" title="${esc(STATUS[x.status])} · ชำระ ${money(x.paid)}/${money(x.due)}${x.last_paid_at ? ' · ' + fmtDT(x.last_paid_at) : ''}">${x.status === 'paid' ? '✓ ' + fmtDate(x.last_paid_at).replace(/ \d{4}$/, '') : x.status === 'partial' ? money(x.paid) + '/' + money(x.due) : STATUS[x.status]}</span>` : '-'}</td>`; }).join('')}</tr>`).join('')}
+    ${members.map(m => `<tr><td><b>${esc(m.name)}</b><div class="tiny muted">${m.hands} มือ</div></td>${cols.map(r => { const x = dues.find(q => q.member_id === m.member_id && q.round_no === r); return `<td>${x ? `<span class="cell ${x.status}" title="${esc(STATUS[x.status])}${x.due !== undefined ? ` · ชำระ ${money(x.paid)}/${money(x.due)}` : ''}${x.last_paid_at ? ' · ' + fmtDT(x.last_paid_at) : ''}">${x.status === 'paid' ? '✓ ' + fmtDate(x.last_paid_at).replace(/ \d{4}$/, '') : x.status === 'partial' && x.due !== undefined ? money(x.paid) + '/' + money(x.due) : STATUS[x.status]}</span>` : '-'}</td>`; }).join('')}</tr>`).join('')}
     </tbody></table></div><div class="legend mt-s"><span>${chip('paid')}</span><span>${chip('unpaid')}</span><span>${chip('overdue')}</span><span>${chip('partial')}</span></div>`;
 }
 
@@ -2421,6 +2549,49 @@ PAGES.settings = {
   }
 };
 
+/* ---------- การแสดงผลหน้าสมาชิก (เปิด/ปิด และเลื่อนลำดับ) ---------- */
+PAGES.display = {
+  title: 'การแสดงผลหน้าสมาชิก', sec: 'manage',
+  async render(el, ctx) {
+    const r = await API.call('getDisplay');
+    if (!ctx.alive()) return;
+    const st = { blocks: r.display.blocks.map(b => Object.assign({}, b)), hidden: r.shares.filter(x => x.hidden).map(x => x.share_id) };
+    const opts = [['show_amounts', 'แสดงยอดเงิน', 'ยอดต่อมือ ยอดค้าง และยอดเก็บได้ ในหน้าแดชบอร์ดสรุปวงและสถานะรายวง'], ['show_channel', 'แสดงช่องทางการชำระเงิน', 'เลขบัญชี/พร้อมเพย์ของแต่ละวง'], ['page_status', 'เปิดหน้า “สถานะการชำระรายวง”', 'รายชื่อทุกคนในวงพร้อมสถานะและตารางทุกรอบ'], ['page_mystatus', 'เปิดหน้า “ค้นหาสถานะของฉัน”', 'สมาชิกเลือกชื่อตัวเองเพื่อดูยอดค้างและวันครบกำหนด']];
+    const sw = (name, checked, extra = '') => `<label class="switch"><input type="checkbox" ${checked ? 'checked' : ''} ${extra} data-sw="${name}"><span></span></label>`;
+    const draw = () => {
+      el.innerHTML = `<div class="alert info">${ic('eye')}<div>ตั้งค่าว่าหน้า <b>แดชบอร์ดสรุปวง</b> ของสมาชิกจะแสดงอะไร เรียงลำดับอย่างไร และซ่อนวงไหน การตั้งค่ามีผลกับทุกเครื่องทันทีหลังกดบันทึก <a href="#/overview">ดูหน้าสมาชิก</a></div></div>
+        <div class="layout-2"><div>
+          <div class="card"><h2>${ic('grid')} บล็อกบนแดชบอร์ดสรุปวง</h2><p class="small muted" style="margin-top:0">เปิด/ปิดด้วยสวิตช์ และกดลูกศรเพื่อเลื่อนลำดับขึ้น-ลง</p>
+            <div class="dlist">${st.blocks.map((b, i) => `<div class="di ${b.on ? '' : 'off'}"><div class="mv"><button class="btn sm" data-up="${i}" ${i ? '' : 'disabled'} aria-label="เลื่อนขึ้น">▲</button><button class="btn sm" data-down="${i}" ${i < st.blocks.length - 1 ? '' : 'disabled'} aria-label="เลื่อนลง">▼</button></div>
+              <div class="si">${ic(BLOCK_TH[b.key].i)}</div><div class="grow"><b>${i + 1}. ${BLOCK_TH[b.key].t}</b><span>${BLOCK_TH[b.key].d}</span></div>${sw('blk:' + i, b.on)}</div>`).join('')}</div></div>
+          <div class="card mt"><h2>${ic('bell')} ประกาศถึงสมาชิก</h2><div class="field" style="margin:0"><textarea class="input" id="annIn" maxlength="1000" placeholder="เช่น งวดนี้โอนก่อนวันที่ 5 นะคะ (เว้นว่าง = ไม่แสดง)">${esc(st.ann != null ? st.ann : r.display.announcement)}</textarea></div></div>
+        </div><div>
+          <div class="card"><h2>${ic('settings')} ข้อมูลที่แสดง</h2><div class="dlist">${opts.map(([k, t, dsc]) => `<div class="di ${st[k] ?? r.display[k] ? '' : 'off'}"><div class="grow"><b>${t}</b><span>${dsc}</span></div>${sw(k, st[k] ?? r.display[k])}</div>`).join('')}</div></div>
+          <div class="card mt"><h2>${ic('layers')} วงแชร์ที่แสดงในหน้าสมาชิก</h2>${r.shares.length ? `<div class="dlist">${r.shares.map(x => `<div class="di ${st.hidden.includes(x.share_id) || x.status === 'closed' ? 'off' : ''}"><div class="grow"><b>${esc(x.name)}</b><span>${x.status === 'closed' ? 'ปิดวงแล้ว (ไม่แสดงอยู่แล้ว)' : SHSTATUS[x.status]}</span></div>${sw('share:' + x.share_id, !st.hidden.includes(x.share_id) && x.status !== 'closed', x.status === 'closed' ? 'disabled' : '')}</div>`).join('')}</div>` : emptyHTML('ยังไม่มีวงแชร์', 'layers')}</div>
+        </div></div>
+        <div class="row mt" style="position:sticky;bottom:12px;z-index:5"><button class="btn primary" id="dispSave" style="box-shadow:var(--shadow-lg)">${ic('checkc')} บันทึกการแสดงผล</button><a class="btn" href="#/overview">${ic('eye')} ดูหน้าสมาชิก</a></div>`;
+    };
+    draw();
+    el.onchange = e => {
+      const k = e.target.dataset.sw; if (!k) return;
+      st.ann = $('#annIn').value;
+      if (k.startsWith('blk:')) st.blocks[+k.slice(4)].on = e.target.checked;
+      else if (k.startsWith('share:')) { const id = k.slice(6); st.hidden = st.hidden.filter(x => x !== id); if (!e.target.checked) st.hidden.push(id); }
+      else st[k] = e.target.checked;
+      draw();
+    };
+    el.onclick = e => {
+      const up = e.target.closest('[data-up]'), dn = e.target.closest('[data-down]');
+      if (up || dn) { st.ann = $('#annIn').value; const i = +(up ? up.dataset.up : dn.dataset.down), j = up ? i - 1 : i + 1; [st.blocks[i], st.blocks[j]] = [st.blocks[j], st.blocks[i]]; draw(); return; }
+      if (e.target.closest('#dispSave')) withBtn($('#dispSave'), async () => {
+        const display = { blocks: st.blocks, announcement: $('#annIn').value };
+        opts.forEach(([k]) => display[k] = st[k] ?? r.display[k]);
+        try { const res = await API.call('saveDisplay', { display, hidden_shares: st.hidden }); if (S.info) S.info.display = res.display; S.ov = null; buildShell(); toast('บันทึกการแสดงผลหน้าสมาชิกแล้ว'); } catch (err) { toast(err.message, 'err'); }
+      });
+    };
+  }
+};
+
 /* ---------- ตั้งค่าฐานข้อมูล ---------- */
 PAGES.setup = {
   title: 'ตั้งค่าฐานข้อมูล', sec: 'setup',
@@ -2495,10 +2666,10 @@ PAGES.help = { title: 'คู่มือการใช้งาน', sec: 'hel
 
 const HELP_HTML = `
 <h3>1. ภาพรวมระบบ</h3>
-<p>ระบบทำงานเป็นไฟล์ HTML ไฟล์เดียว เก็บข้อมูลทั้งหมดใน Google Sheet ผ่าน Google Apps Script แบ่งเป็น 2 ส่วน</p>
-<ul><li><b>ส่วนที่ 1 · ดูสถานะการชำระ</b> สำหรับสมาชิกในวง เปิดดูได้ทันที แสดงเฉพาะชื่อและสถานะ (ไม่แสดงเบอร์โทร/LINE)</li>
-<li><b>ส่วนที่ 2 · ส่วนจัดการของท้าวแชร์</b> สร้างวง เพิ่มสมาชิก บันทึกการชำระ ทวงถาม รายงาน ตั้งค่า และเชื่อมฐานข้อมูล</li></ul>
-<p>หน้าจอตรวจสอบการเปลี่ยนแปลงทุก 15 วินาทีและอัปเดตอัตโนมัติ เวลาทั้งหมดเป็นเวลาไทย (Asia/Bangkok, UTC+7)</p>
+<p>ระบบทำงานเป็นไฟล์ HTML ไฟล์เดียว เก็บข้อมูลทั้งหมดใน Google Sheet ผ่าน Google Apps Script ไม่มีการเข้าสู่ระบบ ด้านบนของเมนูมีปุ่มสลับ 2 โหมด</p>
+<ul><li><b>ดูสถานะ</b> สำหรับสมาชิกในวง: แดชบอร์ดสรุปวง · สถานะการชำระรายวง · ค้นหาสถานะของฉัน (ไม่แสดงเบอร์โทร/LINE)</li>
+<li><b>จัดการระบบ</b> สำหรับท้าวแชร์: แดชบอร์ด วงแชร์ สมาชิก บันทึกการชำระ ทวงถาม รายงาน ประวัติการแก้ไข การแสดงผลหน้าสมาชิก ตั้งค่าระบบ และตั้งค่าฐานข้อมูล</li></ul>
+<p>บนมือถือ/แท็บเล็ต ใช้แถบเมนูด้านล่าง และตารางจะแสดงเป็นการ์ดอ่านง่าย หน้าจอตรวจสอบการเปลี่ยนแปลงทุก 15 วินาที เวลาทั้งหมดเป็นเวลาไทย</p>
 <h3>2. ติดตั้งครั้งแรก</h3>
 <ol><li>สร้าง Google Sheet ใหม่ → ส่วนขยาย → Apps Script → วางโค้ด Code.gs (คัดลอกได้จากเมนู “ตั้งค่าฐานข้อมูล”) → บันทึก</li>
 <li>การทำให้ใช้งานได้ → รายการใหม่ → เว็บแอป → ดำเนินการในฐานะ “ฉัน” → ผู้มีสิทธิ์เข้าถึง “ทุกคน” → Deploy และอนุญาตสิทธิ์</li>
@@ -2513,6 +2684,7 @@ const HELP_HTML = `
 <li><b>สมาชิก</b> เพิ่ม แก้ไข ระงับ ลบ นำเข้าจาก CSV ดูยอดค้างและประวัติรายบุคคล</li>
 <li><b>บันทึกการชำระ</b> ระบุวันเวลาชำระจริง ช่องทาง ผู้บันทึก แนบสลิปได้ · แก้ไข/ยกเลิกต้องระบุเหตุผล และวันเวลาชำระเดิมจะไม่ถูกเปลี่ยน</li>
 <li><b>ติดตาม/ทวงถาม</b> สร้างข้อความรายบุคคลหรือรวม คัดลอกไปส่ง LINE ระบบบันทึกวันที่แจ้งเตือนล่าสุด</li>
+<li><b>การแสดงผลหน้าสมาชิก</b> เปิด/ปิดและเลื่อนลำดับบล็อกบนแดชบอร์ดสรุปวง (สรุปตัวเลข · การ์ดวงแชร์ · รายชื่อที่ยังไม่ชำระ · กราฟ) เลือกแสดง/ซ่อนยอดเงิน ช่องทางชำระ หน้าย่อย และวงแชร์แต่ละวง พร้อมเขียนประกาศถึงสมาชิก</li>
 <li><b>รายงาน</b> 6 ประเภท ส่งออก Excel / CSV / PDF · <b>ประวัติการแก้ไข</b> ทุกการเปลี่ยนแปลงพร้อมค่าก่อน/หลัง</li></ul>
 <h3>5. ข้อมูลและการตรวจสอบย้อนหลัง</h3>
 <ul><li>ไม่มีการเข้าสู่ระบบ — ใครเปิดไฟล์ครบทุกส่วนได้ก็ใช้ส่วนจัดการได้ จึงควรเก็บไฟล์ครบทุกส่วนไว้ใช้เอง และเผยแพร่เฉพาะ <b>ไฟล์สำหรับสมาชิก</b></li>
