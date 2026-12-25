@@ -209,7 +209,6 @@ kbd{background:var(--gray-bg);border:1px solid var(--line);border-bottom-width:2
 .login-wrap .card{padding:26px}
 .ready-opt{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px;border:1px solid var(--line);border-radius:12px;margin-top:10px}
 .ready-opt .btn{flex:none}
-.nav-lock{margin-left:auto;opacity:.6}.nav-lock .ic{width:14px;height:14px}
 .ic.big{width:44px;height:44px;color:#b7c3dc;display:block;margin:0 auto 6px}
 .sidebar .avatar .ic{width:18px;height:18px}
 .help h3{color:var(--navy);margin:22px 0 8px}.help h3:first-child{margin-top:0}.help li{margin-bottom:5px}
@@ -248,8 +247,7 @@ kbd{background:var(--gray-bg);border:1px solid var(--line);border-bottom-width:2
   <aside class="sidebar" id="sidebar">
     <div class="brand"><div class="logo">ว</div><div><b id="brandName">ระบบบริหารจัดการวงแชร์</b><span id="brandRole"></span></div></div>
     <nav class="nav" id="nav"></nav>
-    <div class="side-user"><div class="avatar" id="sideAvatar">?</div><div class="who"><b id="sideName"></b><span id="sideUser"></span></div>
-      <button class="btn ghost icon" id="logoutBtn" title="ล็อกส่วนจัดการ" aria-label="ล็อกส่วนจัดการ">ICON:lock</button></div>
+    <div class="side-user"><div class="avatar" id="sideAvatar">?</div><div class="who"><b id="sideName"></b><span id="sideUser"></span></div></div>
   </aside>
   <div class="overlay" id="overlay"></div>
   <div class="main">
@@ -273,23 +271,19 @@ kbd{background:var(--gray-bg);border:1px solid var(--line);border-bottom-width:2
  * ---------------------------------------------------------------------
  *  แบ่งเป็น 2 ส่วน
  *   ส่วนที่ 1  ดูสถานะการชำระ — สำหรับสมาชิกในวง เปิดดูได้โดยไม่ต้องเข้าสู่ระบบ (ไม่เปิดเผยเบอร์โทร/LINE)
- *   ส่วนที่ 2  ส่วนจัดการของท้าวแชร์ — สร้างวง สมาชิก บันทึกการชำระ รายงาน ตั้งค่า
- *              ป้องกันด้วย "รหัสส่วนจัดการ" (ไม่บังคับ ตั้งได้ในหน้าตั้งค่าระบบ)
+ *   ส่วนที่ 2  ส่วนจัดการของท้าวแชร์ — สร้างวง สมาชิก บันทึกการชำระ รายงาน ตั้งค่า (ไม่มีการเข้าสู่ระบบ)
  *
  *  วิธีติดตั้งโดยย่อ
  *   1) สร้าง Google Sheet ใหม่ > ส่วนขยาย > Apps Script > วางโค้ดนี้ทั้งหมด > บันทึก
  *   2) การทำให้ใช้งานได้ > รายการใหม่ > เว็บแอป > ดำเนินการในฐานะ: ฉัน > ผู้มีสิทธิ์เข้าถึง: ทุกคน
  *   3) คัดลอก URL ที่ลงท้ายด้วย /exec ไปวางในเมนู "ตั้งค่าฐานข้อมูล" ของไฟล์ HTML แล้วกดติดตั้ง
  *
- *  - รหัสส่วนจัดการเก็บเป็นค่า Hash (SHA-256 + Salt) ไม่มีรหัสจริงในโค้ดหรือในชีต
  *  - ทุกการเปลี่ยนแปลงบันทึกในชีต AuditLog เวลาไทย (Asia/Bangkok)
  * =====================================================================
  */
 
-var APP_VERSION = '2.0.0';
+var APP_VERSION = '2.1.0';
 var TZ = 'Asia/Bangkok';
-var HASH_ROUNDS = 100;
-var TOKEN_DAYS = 30;
 var MAX_SLIP_BYTES = 4 * 1024 * 1024;
 
 var DEFAULT_TEMPLATE = 'แจ้งเตือนการชำระค่าแชร์\nเรียน คุณ{name}\n\nวงแชร์: {share}\nรอบเดือน: {period}\nยอดชำระ: {amount} บาท\nกำหนดชำระ: {due}\n\nขณะนี้ยังไม่พบข้อมูลการชำระเงิน กรุณาดำเนินการภายในกำหนด';
@@ -307,7 +301,7 @@ var SCHEMA = {
 };
 
 /* ============================ ROUTER ============================ */
-// pub: ไม่ต้องใช้รหัส · manage: ต้องผ่านรหัสส่วนจัดการ (ถ้าตั้งไว้) · write: ล็อกการเขียนพร้อมกัน
+// pub: ใช้ได้ก่อนติดตั้งฐานข้อมูล · write: ล็อกการเขียนพร้อมกันเพื่อป้องกันข้อมูลซ้ำ
 var ACTIONS = {
   ping: { pub: true, fn: apiPing },
   setup: { pub: true, fn: apiSetup, write: true },
@@ -315,8 +309,6 @@ var ACTIONS = {
   overview: { pub: true, fn: apiOverview },
   shareStatus: { pub: true, fn: apiShareStatus },
   memberStatus: { pub: true, fn: apiMemberStatus },
-  unlock: { pub: true, fn: apiUnlock, write: true, quiet: true },
-  lock: { pub: true, fn: apiLock },
 
   dashboard: { fn: apiDashboard },
   lookups: { fn: apiLookups },
@@ -344,7 +336,6 @@ var ACTIONS = {
   auditLog: { fn: apiAuditLog },
   getConfig: { fn: apiGetConfig },
   saveConfig: { fn: apiSaveConfig, write: true },
-  setPin: { fn: apiSetPin, write: true, quiet: true },
   systemCheck: { fn: apiSystemCheck, write: true, quiet: true },
   repairDatabase: { fn: apiRepair, write: true },
   backup: { fn: apiBackup, write: true, quiet: true },
@@ -374,7 +365,6 @@ function handle_(req) {
     var actor = '';
     if (!spec.pub) {
       requireInit_();
-      checkManage_(req.token);
       actor = str_(req.actor, 60) || config_().manager_name || 'ท้าวแชร์';
     }
     var data = (req.data && typeof req.data === 'object') ? req.data : {};
@@ -484,13 +474,6 @@ function requireReason_(r) { r = str_(r, 500); if (r.length < 3) fail('กรุ
 function intIn_(v, min, max, label) { var n = Number(v); if (!isFinite(n) || Math.floor(n) !== n || n < min || n > max) fail(label + ' ต้องเป็นจำนวนเต็มระหว่าง ' + min + ' - ' + max); return n; }
 function sum_(list, f) { var t = 0; list.forEach(function (x) { t += num_(x[f]); }); return money_(t); }
 
-function sha256hex_(s) {
-  var b = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s, Utilities.Charset.UTF_8), h = '';
-  for (var i = 0; i < b.length; i++) { var v = (b[i] + 256) % 256; h += (v < 16 ? '0' : '') + v.toString(16); }
-  return h;
-}
-function hashPin_(pw, salt) { var h = salt + '|' + pw; for (var i = 0; i < HASH_ROUNDS; i++) h = sha256hex_(salt + '|' + h); return h; }
-
 function config_() { var o = {}; rows_('Config').forEach(function (r) { o[r.key] = r.value; }); return o; }
 function setConfig_(key, value) {
   var r = findBy_('Config', 'key', key);
@@ -509,43 +492,6 @@ function audit_(actor, action, entity, entityId, reason, before, after) {
     reason: reason || '', before: before ? JSON.stringify(clean_(before)) : '', after: after ? JSON.stringify(clean_(after)) : ''
   });
 }
-
-/* ----- รหัสส่วนจัดการ (ไม่บังคับ) ----- */
-function pinRequired_() { return !!config_().manage_pin_hash; }
-function checkManage_(token) {
-  if (!pinRequired_()) return;
-  if (!token) fail('ส่วนจัดการถูกป้องกันด้วยรหัส กรุณากรอกรหัสส่วนจัดการ', 401);
-  var props = PropertiesService.getScriptProperties(), raw = props.getProperty('t_' + token);
-  if (!raw) fail('รหัสส่วนจัดการหมดอายุหรือถูกเปลี่ยน กรุณากรอกรหัสอีกครั้ง', 401);
-  var v = {}; try { v = JSON.parse(raw); } catch (e) { }
-  if (!(v.e > Date.now()) || v.g !== config_().pin_generation) { props.deleteProperty('t_' + token); fail('รหัสส่วนจัดการหมดอายุหรือถูกเปลี่ยน กรุณากรอกรหัสอีกครั้ง', 401); }
-}
-function clearTokens_() {
-  var props = PropertiesService.getScriptProperties(), all = props.getProperties();
-  Object.keys(all).forEach(function (k) { if (k.indexOf('t_') === 0) props.deleteProperty(k); });
-}
-function issueToken_() {
-  var token = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
-  var props = PropertiesService.getScriptProperties(), all = props.getProperties(), now = Date.now();
-  Object.keys(all).forEach(function (k) { if (k.indexOf('t_') === 0) { try { if (JSON.parse(all[k]).e < now) props.deleteProperty(k); } catch (e) { props.deleteProperty(k); } } });
-  props.setProperty('t_' + token, JSON.stringify({ e: now + TOKEN_DAYS * 86400000, g: config_().pin_generation || '' }));
-  return token;
-}
-function apiUnlock(d) {
-  requireInit_();
-  if (!pinRequired_()) return { token: '', pin_required: false };
-  var cache = CacheService.getScriptCache(), fails = num_(cache.get('pinfail') || 0);
-  if (fails >= 8) fail('กรอกรหัสผิดหลายครั้ง กรุณารอ 5 นาทีแล้วลองใหม่', 429);
-  var c = config_();
-  if (hashPin_(String(d.pin || ''), c.manage_pin_salt) !== c.manage_pin_hash) {
-    cache.put('pinfail', String(fails + 1), 300);
-    audit_(str_(d.actor, 60) || 'ไม่ทราบ', 'UNLOCK_FAIL', 'system', '', 'กรอกรหัสส่วนจัดการไม่ถูกต้อง', null, null);
-    fail('รหัสส่วนจัดการไม่ถูกต้อง', 400);
-  }
-  cache.remove('pinfail');
-  return { token: issueToken_(), pin_required: true };
-}
-function apiLock(d, a, req) { if (req.token) PropertiesService.getScriptProperties().deleteProperty('t_' + req.token); return { done: true }; }
 
 /* ============================ คำนวณยอด ============================ */
 function shareEndPeriod_(s) { return periodAdd_(s.start_period, num_(s.total_rounds) - 1); }
@@ -647,7 +593,7 @@ function apiPing() {
   return {
     app: 'share-management-system', version: APP_VERSION, initialized: initialized, has_spreadsheet: !!ss, sheets: sheets,
     server_time: now_(), timezone: TZ, system_name: c.system_name || 'ระบบบริหารจัดการวงแชร์', manager_name: c.manager_name || '',
-    pin_required: !!c.manage_pin_hash, db_version: c.version || ''
+    db_version: c.version || ''
   };
 }
 function apiPulse() { requireInit_(); return { last_change: config_().last_change || '', server_time: now_() }; }
@@ -725,16 +671,6 @@ function ensureSheets_(ss) {
   });
   return created;
 }
-function setPin_(pin) {
-  if (!pin) { setConfig_('manage_pin_hash', ''); setConfig_('manage_pin_salt', ''); }
-  else {
-    if (String(pin).length < 4) fail('รหัสส่วนจัดการต้องมีอย่างน้อย 4 ตัวอักษร');
-    var salt = Utilities.getUuid().replace(/-/g, '');
-    setConfig_('manage_pin_salt', salt); setConfig_('manage_pin_hash', hashPin_(String(pin), salt));
-  }
-  setConfig_('pin_generation', Utilities.getUuid().substr(0, 8));
-  clearTokens_();
-}
 function apiSetup(d) {
   var ss = getSS_(true);
   if (ss.getSheetByName('Config')) {
@@ -751,12 +687,11 @@ function apiSetup(d) {
   ['reminder_days_before', '3'], ['reminder_template', DEFAULT_TEMPLATE], ['last_change', t]].forEach(function (kv) { if (!findBy_('Config', 'key', kv[0])) setConfig_(kv[0], kv[1]); });
   var folderOk = true;
   try { setConfig_('slip_folder_id', DriveApp.createFolder('หลักฐานการโอน - ระบบวงแชร์').getId()); } catch (e) { folderOk = false; setConfig_('slip_folder_id', ''); }
-  setPin_(str_(d.pin, 100));
   var seeded = false;
   if (d.sample && rows_('Shares').length === 0) { seed_(); seeded = true; }
   setConfig_('initialized', 'yes');
-  audit_('ระบบ', 'SETUP', 'system', '', 'ติดตั้งระบบครั้งแรก', null, { version: APP_VERSION, sample: seeded, pin: !!d.pin });
-  return { created: created, seeded: seeded, slip_folder: folderOk, pin_required: !!d.pin, spreadsheet_name: ss.getName(), spreadsheet_url: ss.getUrl() };
+  audit_('ระบบ', 'SETUP', 'system', '', 'ติดตั้งระบบครั้งแรก', null, { version: APP_VERSION, sample: seeded });
+  return { created: created, seeded: seeded, slip_folder: folderOk, spreadsheet_name: ss.getName(), spreadsheet_url: ss.getUrl() };
 }
 function seed_() {
   var cur = curPeriod_(), t = now_();
@@ -798,7 +733,6 @@ function apiDashboard() {
   if (overdue.length) actions.push({ level: 'danger', text: 'รายการเกินกำหนดชำระ ' + overdue.length + ' รายการ', link: 'payments?tab=overdue&period=all' });
   var td = today_(), dueToday = dues.filter(function (x) { return x.due_date === td && x.outstanding > 0; });
   if (dueToday.length) actions.push({ level: 'warning', text: 'ครบกำหนดชำระวันนี้ ' + dueToday.length + ' รายการ', link: 'reminders' });
-  if (!pinRequired_()) actions.push({ level: 'warning', text: 'ส่วนจัดการยังไม่ได้ตั้งรหัส ใครมีลิงก์ก็แก้ไขข้อมูลได้ — แนะนำให้ตั้งรหัสส่วนจัดการ', link: 'settings' });
   shares.forEach(function (s) { if (s.status === 'active' && cur > shareEndPeriod_(s)) actions.push({ level: 'info', text: 'วงแชร์ "' + s.name + '" ครบทุกรอบแล้ว ควรปิดวง', link: 'shares' }); });
   return {
     period: cur, today: td,
@@ -1136,7 +1070,7 @@ function apiAuditLog(d) {
 
 function apiGetConfig() {
   var c = config_();
-  return { system_name: c.system_name, manager_name: c.manager_name || '', reminder_days_before: num_(c.reminder_days_before || 3), reminder_template: c.reminder_template || DEFAULT_TEMPLATE, setup_at: c.setup_at, version: APP_VERSION, pin_required: !!c.manage_pin_hash, last_backup: c.last_backup || '', last_backup_url: c.last_backup_url || '' };
+  return { system_name: c.system_name, manager_name: c.manager_name || '', reminder_days_before: num_(c.reminder_days_before || 3), reminder_template: c.reminder_template || DEFAULT_TEMPLATE, setup_at: c.setup_at, version: APP_VERSION, last_backup: c.last_backup || '', last_backup_url: c.last_backup_url || '' };
 }
 function apiSaveConfig(d, actor) {
   var before = apiGetConfig(), name = str_(d.system_name, 120);
@@ -1147,13 +1081,6 @@ function apiSaveConfig(d, actor) {
   setConfig_('reminder_days_before', days); setConfig_('reminder_template', tpl);
   audit_(actor, 'UPDATE_CONFIG', 'config', '', '', { system_name: before.system_name, manager_name: before.manager_name, reminder_days_before: before.reminder_days_before }, { system_name: name, manager_name: str_(d.manager_name, 60), reminder_days_before: days });
   return apiGetConfig();
-}
-function apiSetPin(d, actor) {
-  var pin = str_(d.pin, 100);
-  setPin_(pin);
-  audit_(actor, pin ? 'SET_PIN' : 'REMOVE_PIN', 'config', '', pin ? 'ตั้ง/เปลี่ยนรหัสส่วนจัดการ' : 'ยกเลิกรหัสส่วนจัดการ', null, null);
-  markChange_();
-  return { pin_required: !!pin, token: pin ? issueToken_() : '' };
 }
 function apiSystemCheck() {
   var ping = apiPing(), ss = getSS_(false), counts = {};
@@ -1180,18 +1107,6 @@ function apiExportAll() {
   return { exported_at: now_(), tables: out };
 }
 
-/** กรณีลืมรหัสส่วนจัดการ: เจ้าของสคริปต์เลือกฟังก์ชันนี้ในตัวแก้ไข Apps Script แล้วกด "เรียกใช้" (ยกเลิกรหัส แล้วตั้งใหม่ได้ในหน้าตั้งค่าระบบ) */
-function resetManagePin() {
-  _rows = {}; _ssCache = null;
-  requireInit_();
-  setPin_('');
-  CacheService.getScriptCache().remove('pinfail');
-  audit_('เจ้าของสคริปต์', 'REMOVE_PIN', 'config', '', 'ยกเลิกรหัสส่วนจัดการจากตัวแก้ไขสคริปต์', null, null);
-  markChange_();
-  Logger.log('ยกเลิกรหัสส่วนจัดการแล้ว กรุณาตั้งรหัสใหม่ในหน้าตั้งค่าระบบ');
-  return 'ok';
-}
-
 /** เรียกใช้ครั้งเดียวจากตัวแก้ไขสคริปต์ หากต้องการอนุญาตสิทธิ์ล่วงหน้า (ไม่บังคับ) */
 function authorize() { getSS_(true); DriveApp.getRootFolder(); CacheService.getScriptCache().put('auth', '1', 10); Logger.log('อนุญาตสิทธิ์เรียบร้อย — ต่อไปให้ Deploy เป็นเว็บแอป'); }
 </script>
@@ -1202,13 +1117,13 @@ function authorize() { getSS_(true); DriveApp.getRootFolder(); CacheService.getS
    ส่วนที่ 1 ดูสถานะการชำระ (ไม่ต้องเข้าสู่ระบบ) · ส่วนที่ 2 ส่วนจัดการของท้าวแชร์
    ข้อมูลทั้งหมดเก็บใน Google Sheet ผ่าน Google Apps Script Web App
    ===================================================================== */
-const APP_VERSION = '2.0.0';
+const APP_VERSION = '2.1.0';
 // ค่าที่ฝังในไฟล์ (สร้างจากเมนู "ตั้งค่าฐานข้อมูล" → "ไฟล์ HTML พร้อมใช้งาน")
 const EMBEDDED_API_URL = '';
 const EMBEDDED_VIEW_ONLY = false;
 // สำเนาไฟล์ต้นฉบับ ใช้สร้างไฟล์พร้อมใช้งาน
 const PRISTINE_HTML = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
-const LS_URL = 'shareApp.apiUrl', LS_TOKEN = 'shareApp.manageToken', LS_ACTOR = 'shareApp.actor', LS_ME = 'shareApp.me';
+const LS_URL = 'shareApp.apiUrl', LS_ACTOR = 'shareApp.actor', LS_ME = 'shareApp.me';
 
 /* ---------------- icons ---------------- */
 const ICONS = {
@@ -1490,7 +1405,7 @@ function setupGuideHTML() {
       <div class="row mt-s"><button class="btn sm primary" data-gs="copy">${ic('copy')} คัดลอกโค้ด Apps Script</button><button class="btn sm" data-gs="dl">${ic('download')} ดาวน์โหลด Code.gs</button></div></li>
     <li><b>Deploy เป็นเว็บแอป</b><span>กด <kbd>การทำให้ใช้งานได้</kbd> → <kbd>การทำให้ใช้งานได้รายการใหม่</kbd> → เลือกประเภท <kbd>เว็บแอป</kbd><br>• ดำเนินการในฐานะ: <b>ฉัน (Me)</b><br>• ผู้ที่มีสิทธิ์เข้าถึง: <b>ทุกคน (Anyone)</b><br>กด Deploy แล้วอนุญาตสิทธิ์ (ถ้ามีหน้าเตือน ให้กด “ขั้นสูง” → “ไปที่โปรเจกต์”)</span></li>
     <li><b>คัดลอก URL เว็บแอป</b><span>URL จะมีรูปแบบ https://script.google.com/macros/s/…/exec</span></li>
-    <li><b>เชื่อมต่อและติดตั้งฐานข้อมูล</b><span>วาง URL ในช่อง “เชื่อมต่อฐานข้อมูล Google Sheet” ในหน้านี้ แล้วกดเชื่อมต่อ → ติดตั้งฐานข้อมูล ระบบจะสร้างชีต หัวคอลัมน์ และโฟลเดอร์เก็บหลักฐานให้อัตโนมัติ (ตั้งรหัสส่วนจัดการได้ ไม่บังคับ)</span></li>
+    <li><b>เชื่อมต่อและติดตั้งฐานข้อมูล</b><span>วาง URL ในช่อง “เชื่อมต่อฐานข้อมูล Google Sheet” ในหน้านี้ แล้วกดเชื่อมต่อ → ติดตั้งฐานข้อมูล ระบบจะสร้างชีต หัวคอลัมน์ และโฟลเดอร์เก็บหลักฐานให้อัตโนมัติ</span></li>
     <li><b>สร้างไฟล์พร้อมใช้งาน (แนะนำ)</b><span>หน้านี้ → <kbd>ไฟล์สำหรับสมาชิก (ดูสถานะอย่างเดียว)</kbd> ใช้อัปขึ้น GitHub Pages / ส่งในกลุ่ม · <kbd>ไฟล์ครบทุกส่วน</kbd> เก็บไว้ใช้เองของท้าวแชร์ ทั้งสองไฟล์ฝัง URL ไว้แล้ว เปิดแล้วใช้งานได้ทันที</span></li>
   </ol>
   <div class="alert info small">${ic('refresh')}<div>หากแก้ไขโค้ดภายหลัง ต้อง Deploy ใหม่โดยเลือก <b>จัดการการทำให้ใช้งานได้ → แก้ไข → เวอร์ชันใหม่</b> (URL จะยังเหมือนเดิม)</div></div>`;
@@ -1561,7 +1476,6 @@ async function runChecks(target, url, { detailed = false } = {}) {
       result.sc = sc;
     } catch (e) { items.pop(); push(checkItem('err', 'ทดสอบเขียน/อ่านฐานข้อมูล', esc(e.message))); }
   }
-  if (ping.initialized) push(checkItem(ping.pin_required ? 'ok' : 'warn', 'รหัสส่วนจัดการ', ping.pin_required ? 'ตั้งรหัสแล้ว (ส่วนดูสถานะเปิดให้ทุกคน)' : 'ยังไม่ได้ตั้งรหัส — ใครมีลิงก์ก็แก้ไขข้อมูลได้'));
   if (ping.initialized && ping.db_version && ping.db_version.charAt(0) !== APP_VERSION.charAt(0)) push(checkItem('err', 'เวอร์ชันฐานข้อมูล', 'ฐานข้อมูลนี้สร้างจากระบบเวอร์ชัน ' + esc(ping.db_version) + ' — กรุณาสร้าง Google Sheet ใหม่สำหรับเวอร์ชันนี้'));
   result.ok = ping.initialized && !missing.length;
   return result;
@@ -1694,8 +1608,6 @@ const API = {
     return u;
   },
   set url(v) { localStorage.setItem(LS_URL, v); localStorage.setItem(LS_URL + '.base', EMBEDDED_API_URL); },
-  get token() { return localStorage.getItem(LS_TOKEN) || ''; },
-  set token(v) { v ? localStorage.setItem(LS_TOKEN, v) : localStorage.removeItem(LS_TOKEN); },
   busy: 0,
   async call(action, data = {}, opt = {}) {
     const url = opt.url || this.url;
@@ -1704,7 +1616,7 @@ const API = {
     let text;
     this.busy++; if (!opt.silent) setSync('busy');
     try {
-      const res = await fetch(url, { method: 'POST', body: JSON.stringify({ action, token: this.token, actor: actorName(), data }), signal: ctrl.signal, redirect: 'follow' });
+      const res = await fetch(url, { method: 'POST', body: JSON.stringify({ action, actor: actorName(), data }), signal: ctrl.signal, redirect: 'follow' });
       text = await res.text();
     } catch (e) {
       setSync('err');
@@ -1714,12 +1626,6 @@ const API = {
     try { j = JSON.parse(text); } catch (e) { setSync('err'); throw new AppError('เซิร์ฟเวอร์ตอบกลับไม่ถูกต้อง — ตรวจสอบว่า Deploy เป็น "เว็บแอป" และตั้ง "ผู้มีสิทธิ์เข้าถึง: ทุกคน" แล้ว', 'BAD_RESPONSE'); }
     setSync('ok');
     if (!j.ok) {
-      if (j.code === 401) {
-        API.token = '';
-        if (S.info) S.info.pin_required = true;
-        buildShell();
-        if (!opt.noRedirect && PAGES[S.page] && PAGES[S.page].sec === 'manage') setTimeout(() => refreshPage(), 0);
-      }
       throw new AppError(j.error || 'เกิดข้อผิดพลาด', j.code);
     }
     return j.data;
@@ -1742,7 +1648,6 @@ async function refreshInfo() {
   return S.info;
 }
 const dbReady = () => !!(API.url && S.info && S.info.initialized);
-const manageLocked = () => !!(S.info && S.info.pin_required && !API.token);
 
 /* =====================================================================
    APP SHELL
@@ -1764,15 +1669,12 @@ function buildShell() {
   $('#nav').innerHTML = NAV.map(n => {
     if (typeof n === 'string') { skip = EMBEDDED_VIEW_ONLY && n.includes('ส่วนที่ 2'); return skip ? '' : `<div class="nav-sec">${esc(n.slice(1))}</div>`; }
     if (skip) return '';
-    const lockIc = PAGES[n[0]] && PAGES[n[0]].sec === 'manage' && manageLocked() ? `<span class="nav-lock" title="ต้องใช้รหัสส่วนจัดการ">${ic('lock')}</span>` : '';
-    return `<a href="#/${n[0]}" data-page="${n[0]}">${ic(n[2])}<span>${esc(n[1])}</span>${lockIc}</a>`;
+    return `<a href="#/${n[0]}" data-page="${n[0]}">${ic(n[2])}<span>${esc(n[1])}</span></a>`;
   }).join('');
   $$('#nav a').forEach(a => a.classList.toggle('active', a.dataset.page === ((PAGES[S.page] || {}).nav || S.page)));
-  const pinOn = S.info && S.info.pin_required;
-  $('#sideAvatar').innerHTML = ic(EMBEDDED_VIEW_ONLY ? 'eye' : (manageLocked() ? 'lock' : 'user'));
-  $('#sideName').textContent = EMBEDDED_VIEW_ONLY ? 'โหมดดูสถานะ' : (pinOn ? (API.token ? 'ปลดล็อกส่วนจัดการแล้ว' : 'ส่วนจัดการถูกล็อก') : 'ส่วนจัดการไม่ได้ตั้งรหัส');
-  $('#sideUser').textContent = EMBEDDED_VIEW_ONLY ? 'สำหรับสมาชิกในวง' : (API.token || !pinOn ? 'ผู้บันทึก: ' + actorName() : 'ต้องใช้รหัสเพื่อแก้ไขข้อมูล');
-  $('#logoutBtn').classList.toggle('hidden', !(pinOn && API.token));
+  $('#sideAvatar').innerHTML = ic(EMBEDDED_VIEW_ONLY ? 'eye' : 'user');
+  $('#sideName').textContent = EMBEDDED_VIEW_ONLY ? 'โหมดดูสถานะ' : 'ส่วนจัดการท้าวแชร์';
+  $('#sideUser').textContent = EMBEDDED_VIEW_ONLY ? 'สำหรับสมาชิกในวง' : 'ผู้บันทึก: ' + actorName();
   if (!API.url) setSync('');
 }
 
@@ -1799,7 +1701,6 @@ async function renderPage(silent) {
   el.dataset.ready = '0'; document.body.dataset.page = S.page;
   const done = () => { if (ctx.alive()) el.dataset.ready = '1'; };
   if (page.sec !== 'setup' && page.sec !== 'help' && !dbReady()) { el.onclick = null; el.innerHTML = notReadyHTML(); done(); return; }
-  if (page.sec === 'manage' && manageLocked()) { renderUnlock(el, ctx); done(); return; }
   if (!silent) el.innerHTML = loadingHTML();
   const sy = window.scrollY;
   try {
@@ -1820,32 +1721,6 @@ function notReadyHTML() {
   return `<div class="card center" style="padding:40px 20px">${ic('database', 'big')}<h2>ฐานข้อมูลยังไม่ได้ติดตั้ง</h2><p class="muted">เชื่อมต่อแล้ว แต่ยังไม่ได้สร้างชีตฐานข้อมูล</p>${EMBEDDED_VIEW_ONLY ? '' : `<a class="btn pink" href="#/setup">${ic('database')} ไปติดตั้งฐานข้อมูล</a>`}</div>`;
 }
 
-/* ---------- รหัสส่วนจัดการ (ไม่บังคับ) ---------- */
-function renderUnlock(el, ctx) {
-  el.innerHTML = `<div class="login-wrap"><div class="card">
-    <div class="row" style="gap:12px;margin-bottom:8px"><div class="logo">${ic('lock')}</div><div><h2 style="margin:0;font-size:20px">ส่วนจัดการของท้าวแชร์</h2><div class="small muted">กรอกรหัสส่วนจัดการเพื่อแก้ไขข้อมูล</div></div></div>
-    <p class="small muted" style="margin-top:0">สมาชิกในวงดูสถานะการชำระได้ที่ <a href="#/overview">ส่วนที่ 1</a> โดยไม่ต้องใช้รหัส</p>
-    <form id="unlockForm"><div class="field"><label for="pinIn">รหัสส่วนจัดการ</label><input class="input" id="pinIn" type="password" autocomplete="current-password" inputmode="text"></div>
-      <div class="field"><label for="actorIn">ชื่อผู้บันทึก (ใช้บันทึกในประวัติการแก้ไข)</label><input class="input" id="actorIn" value="${esc(actorName())}"></div>
-      <div class="form-err"></div><button class="btn primary" style="width:100%;justify-content:center;min-height:44px" id="unlockBtn">${ic('lock')} ปลดล็อกส่วนจัดการ</button></form>
-    <div class="small muted mt">ลืมรหัส? เจ้าของ Google Sheet เปิด Apps Script แล้วเรียกใช้ฟังก์ชัน <kbd>resetManagePin</kbd></div></div></div>`;
-  const f = $('#unlockForm');
-  f.onsubmit = e => {
-    e.preventDefault();
-    withBtn($('#unlockBtn'), async () => {
-      try {
-        const name = $('#actorIn').value.trim(); if (name) localStorage.setItem(LS_ACTOR, name);
-        const r = await API.call('unlock', { pin: $('#pinIn').value, actor: name }, { noRedirect: true });
-        API.token = r.token; S.info.pin_required = r.pin_required; buildShell(); toast('ปลดล็อกส่วนจัดการแล้ว'); refreshPage();
-      } catch (err) { errBox(err.message, f); }
-    });
-  };
-  if (!document.activeElement || document.activeElement === document.body) $('#pinIn').focus();
-}
-$('#logoutBtn').onclick = async () => {
-  try { await API.call('lock', {}, { silent: true, noRedirect: true }); } catch (e) { }
-  API.token = ''; buildShell(); toast('ล็อกส่วนจัดการแล้ว'); refreshPage();
-};
 $('#menuBtn').onclick = () => document.body.classList.toggle('nav-open');
 $('#overlay').onclick = () => document.body.classList.remove('nav-open');
 $('#refreshBtn').onclick = async () => { await refreshInfo(); refreshPage(); };
@@ -2524,30 +2399,14 @@ PAGES.settings = {
       <div class="card mt"><h2>${ic('user')} ชื่อผู้บันทึกบนเครื่องนี้</h2><p class="small muted" style="margin-top:0">ใช้บันทึกเป็นผู้ทำรายการในประวัติการแก้ไข (กรณีมีผู้ช่วยท้าวแชร์หลายคน)</p>
         <div class="row" style="flex-wrap:nowrap"><input class="input" id="actorSet" value="${esc(actorName())}" style="flex:1"><button class="btn" data-act="actor">บันทึก</button></div></div></div>
       <div>
-        <div class="card"><h2>${ic('lock')} รหัสส่วนจัดการ (ไม่บังคับ)</h2>
-          <div class="alert ${c.pin_required ? 'ok' : 'warn'} small">${ic(c.pin_required ? 'checkc' : 'alert')}<div>${c.pin_required ? 'ตั้งรหัสแล้ว — คนทั่วไปดูได้เฉพาะส่วนที่ 1 การแก้ไขข้อมูลต้องใช้รหัส' : '<b>ยังไม่ได้ตั้งรหัส</b> — ใครมีลิงก์ก็เข้าส่วนจัดการและแก้ไขข้อมูลได้ แนะนำให้ตั้งรหัสถ้าส่งลิงก์ให้สมาชิกหรืออัปขึ้นเว็บ'}</div></div>
-          <form id="pinForm"><div class="grid2"><div class="field"><label>${c.pin_required ? 'รหัสใหม่' : 'ตั้งรหัส'} (อย่างน้อย 4 ตัว)</label><input class="input" type="password" name="pin" autocomplete="new-password"></div>
-          <div class="field"><label>ยืนยันรหัส</label><input class="input" type="password" name="pin2" autocomplete="new-password"></div></div>
-          <div class="form-err"></div><div class="row"><button class="btn pink" id="pinBtn">${ic('key')} ${c.pin_required ? 'เปลี่ยนรหัส' : 'ตั้งรหัสส่วนจัดการ'}</button>${c.pin_required ? `<button type="button" class="btn danger" data-act="nopin">ยกเลิกรหัส</button><button type="button" class="btn" data-act="lock">${ic('lock')} ล็อกตอนนี้</button>` : ''}</div></form></div>
-        <div class="card mt"><h2>${ic('database')} สำรองข้อมูล</h2><p class="small muted" style="margin-top:0">สร้างสำเนาไฟล์ Google Sheet ทั้งไฟล์ไว้ใน Google Drive</p>
+        <div class="card"><h2>${ic('database')} สำรองข้อมูล</h2><p class="small muted" style="margin-top:0">สร้างสำเนาไฟล์ Google Sheet ทั้งไฟล์ไว้ใน Google Drive</p>
           <button class="btn" data-act="backup">${ic('copy')} สำรองข้อมูลตอนนี้</button><div class="small mt-s" id="bkInfo">${c.last_backup ? `สำรองล่าสุด ${fmtDT(c.last_backup)} · <a href="${esc(c.last_backup_url)}" target="_blank" rel="noopener">เปิดไฟล์สำรอง</a>` : 'ยังไม่เคยสำรองข้อมูล'}</div></div>
         <div class="card mt"><h2>${ic('download')} ส่งออก / นำเข้า</h2><div class="row"><button class="btn" data-act="expx">${ic('download')} ส่งออก Excel</button><button class="btn" data-act="expj">${ic('file')} ส่งออก JSON</button><button class="btn" data-act="import">${ic('upload')} นำเข้าสมาชิก CSV</button></div></div>
       </div></div>`;
     $('#cfgForm').onsubmit = e => { e.preventDefault(); withBtn($('#cfgBtn'), async () => { try { S.config = await API.call('saveConfig', formValues(e.target)); await refreshInfo(); errBox('', e.target); toast('บันทึกค่าระบบแล้ว'); } catch (err) { errBox(err.message, e.target); } }); };
-    $('#pinForm').onsubmit = e => {
-      e.preventDefault();
-      withBtn($('#pinBtn'), async () => {
-        const v = formValues(e.target);
-        if (v.pin.length < 4) return errBox('รหัสต้องมีอย่างน้อย 4 ตัวอักษร', e.target);
-        if (v.pin !== v.pin2) return errBox('รหัสและการยืนยันไม่ตรงกัน', e.target);
-        try { const r = await API.call('setPin', { pin: v.pin }); API.token = r.token; S.info.pin_required = true; buildShell(); toast('ตั้งรหัสส่วนจัดการแล้ว (เครื่องนี้ปลดล็อกอยู่)'); refreshPage(); } catch (err) { errBox(err.message, e.target); }
-      });
-    };
     el.onclick = async e => {
       const b = e.target.closest('[data-act]'); if (!b) return;
       if (b.dataset.act === 'actor') { const v = $('#actorSet').value.trim(); if (v) { localStorage.setItem(LS_ACTOR, v); buildShell(); toast('บันทึกชื่อผู้บันทึกแล้ว'); } }
-      if (b.dataset.act === 'nopin') { const ok = await confirmBox({ title: 'ยกเลิกรหัสส่วนจัดการ', message: 'หลังยกเลิก ใครมีลิงก์ก็เข้าส่วนจัดการและแก้ไขข้อมูลได้ ต้องการยกเลิกรหัสหรือไม่?', danger: true, okText: 'ยกเลิกรหัส' }); if (ok) try { await API.call('setPin', { pin: '' }); API.token = ''; S.info.pin_required = false; buildShell(); toast('ยกเลิกรหัสแล้ว'); refreshPage(); } catch (err) { toast(err.message, 'err'); } }
-      if (b.dataset.act === 'lock') $('#logoutBtn').click();
       if (b.dataset.act === 'backup') withBtn(b, async () => { try { const r = await API.call('backup', {}, { timeout: 180000 }); $('#bkInfo').innerHTML = `สำรองล่าสุด ${fmtDT(r.at)} · <a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.name)}</a>`; toast('สำรองข้อมูลเรียบร้อย'); } catch (err) { toast(err.message, 'err'); } });
       if (b.dataset.act === 'expx' || b.dataset.act === 'expj') withBtn(b, async () => {
         try {
@@ -2578,8 +2437,7 @@ PAGES.setup = {
           <div id="setupResult"></div>
           <div id="installBox" class="hidden mt">
             <div class="alert warn small">${ic('alert')}<div>เชื่อมต่อได้แล้ว แต่ยังไม่ได้ติดตั้งฐานข้อมูล กรอกข้อมูลด้านล่างแล้วกดติดตั้ง ระบบจะสร้างชีตทั้งหมดและโฟลเดอร์เก็บหลักฐานให้</div></div>
-            <div class="grid2"><div class="field"><label>ชื่อท้าวแชร์</label><input class="input" id="insName" placeholder="เช่น สมศรี ใจดี"></div>
-            <div class="field"><label>รหัสส่วนจัดการ (ไม่บังคับ)</label><input class="input" id="insPin" type="password" autocomplete="new-password" placeholder="เว้นว่าง = ไม่ใช้รหัส"></div></div>
+            <div class="grid2"><div class="field"><label>ชื่อท้าวแชร์</label><input class="input" id="insName" placeholder="เช่น สมศรี ใจดี"></div></div>
             <label class="check mb"><input type="checkbox" id="sampleChk" checked> สร้างข้อมูลตัวอย่างสำหรับทดสอบ (สมาชิก 6 คน วงแชร์ 2 วง)</label>
             <button class="btn pink" id="installBtn">${ic('database')} ติดตั้งฐานข้อมูล</button><div id="installResult" class="mt-s"></div></div>
           ${connected ? `<div class="row mt"><button class="btn sm" data-act="repair">${ic('database')} ซ่อมแซมฐานข้อมูล</button><button class="btn sm" data-act="copyurl">${ic('copy')} คัดลอก URL</button></div>` : ''}
@@ -2595,9 +2453,9 @@ PAGES.setup = {
     const test = async () => {
       const url = urlVal(); $('#apiUrlInput').value = url;
       $('#installBox').classList.add('hidden'); $('#installResult').innerHTML = '';
-      const r = await runChecks($('#setupResult'), url, { detailed: url === API.url && dbReady() && !manageLocked() });
+      const r = await runChecks($('#setupResult'), url, { detailed: url === API.url && dbReady() });
       if (!r.ping) return;
-      if (url !== API.url) { API.token = ''; API.url = url; S.lookups = null; S.ov = null; S.config = null; }
+      if (url !== API.url) { API.url = url; S.lookups = null; S.ov = null; S.config = null; }
       await refreshInfo();
       if (r.ping.initialized) {
         $('#setupResult').insertAdjacentHTML('beforeend', `<div class="alert ok mt">${ic('checkc')}<div>เชื่อมต่อฐานข้อมูลสำเร็จ บันทึก URL แล้ว</div></div><a class="btn primary" href="#/overview">${ic('home')} ไปหน้าภาพรวมวงแชร์</a>`);
@@ -2607,13 +2465,11 @@ PAGES.setup = {
     $('#testConnBtn').onclick = e => withBtn(e.currentTarget, test);
     $('#apiUrlInput').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('#testConnBtn').click(); } };
     $('#installBtn').onclick = e => withBtn(e.currentTarget, async () => {
-      const box = $('#installResult'), pin = $('#insPin').value, name = $('#insName').value.trim();
-      if (pin && pin.length < 4) { box.innerHTML = `<div class="alert err">รหัสส่วนจัดการต้องมีอย่างน้อย 4 ตัวอักษร (หรือเว้นว่าง)</div>`; return; }
+      const box = $('#installResult'), name = $('#insName').value.trim();
       box.innerHTML = `<div class="alert info">${ic('clock')}<div>กำลังสร้างชีตฐานข้อมูล… อาจใช้เวลา 10-30 วินาที</div></div>`;
       try {
-        const r = await API.call('setup', { sample: $('#sampleChk').checked, pin, manager_name: name }, { timeout: 180000 });
+        const r = await API.call('setup', { sample: $('#sampleChk').checked, manager_name: name }, { timeout: 180000 });
         if (name) localStorage.setItem(LS_ACTOR, name);
-        if (r.pin_required) { const u = await API.call('unlock', { pin }); API.token = u.token; }
         await refreshInfo(); pulse(true);
         toast('ติดตั้งฐานข้อมูลสำเร็จ');
         refreshPage();
@@ -2625,7 +2481,7 @@ PAGES.setup = {
     el.onclick = e => {
       const b = e.target.closest('[data-act]'); if (!b) return;
       if (b.dataset.act === 'copyurl') copyText(API.url).then(() => toast('คัดลอก URL แล้ว'));
-      if (b.dataset.act === 'repair') withBtn(b, async () => { try { const r = await API.call('repairDatabase', {}, { noRedirect: true }); toast(r.created.length ? 'สร้างชีตที่หายไปแล้ว: ' + r.created.join(', ') : 'ตรวจสอบแล้ว ชีตครบถ้วน'); } catch (err) { toast(err.code === 401 ? 'ต้องปลดล็อกส่วนจัดการก่อน (เมนูแดชบอร์ด)' : err.message, 'err'); } });
+      if (b.dataset.act === 'repair') withBtn(b, async () => { try { const r = await API.call('repairDatabase'); toast(r.created.length ? 'สร้างชีตที่หายไปแล้ว: ' + r.created.join(', ') : 'ตรวจสอบแล้ว ชีตครบถ้วน'); } catch (err) { toast(err.message, 'err'); } });
       if (b.dataset.act === 'dlview' || b.dataset.act === 'dlfull') {
         const view = b.dataset.act === 'dlview';
         try { download(view ? 'index.html' : 'ระบบวงแชร์-ท้าวแชร์.html', buildConfiguredHTML(API.url, view), 'text/html;charset=utf-8'); toast(view ? 'ดาวน์โหลดไฟล์สำหรับสมาชิกแล้ว (index.html)' : 'ดาวน์โหลดไฟล์สำหรับท้าวแชร์แล้ว'); }
@@ -2640,7 +2496,7 @@ PAGES.help = { title: 'คู่มือการใช้งาน', sec: 'hel
 const HELP_HTML = `
 <h3>1. ภาพรวมระบบ</h3>
 <p>ระบบทำงานเป็นไฟล์ HTML ไฟล์เดียว เก็บข้อมูลทั้งหมดใน Google Sheet ผ่าน Google Apps Script แบ่งเป็น 2 ส่วน</p>
-<ul><li><b>ส่วนที่ 1 · ดูสถานะการชำระ</b> สำหรับสมาชิกในวง เปิดดูได้ทันทีโดยไม่ต้องเข้าสู่ระบบ แสดงเฉพาะชื่อและสถานะ (ไม่แสดงเบอร์โทร/LINE)</li>
+<ul><li><b>ส่วนที่ 1 · ดูสถานะการชำระ</b> สำหรับสมาชิกในวง เปิดดูได้ทันที แสดงเฉพาะชื่อและสถานะ (ไม่แสดงเบอร์โทร/LINE)</li>
 <li><b>ส่วนที่ 2 · ส่วนจัดการของท้าวแชร์</b> สร้างวง เพิ่มสมาชิก บันทึกการชำระ ทวงถาม รายงาน ตั้งค่า และเชื่อมฐานข้อมูล</li></ul>
 <p>หน้าจอตรวจสอบการเปลี่ยนแปลงทุก 15 วินาทีและอัปเดตอัตโนมัติ เวลาทั้งหมดเป็นเวลาไทย (Asia/Bangkok, UTC+7)</p>
 <h3>2. ติดตั้งครั้งแรก</h3>
@@ -2658,10 +2514,9 @@ const HELP_HTML = `
 <li><b>บันทึกการชำระ</b> ระบุวันเวลาชำระจริง ช่องทาง ผู้บันทึก แนบสลิปได้ · แก้ไข/ยกเลิกต้องระบุเหตุผล และวันเวลาชำระเดิมจะไม่ถูกเปลี่ยน</li>
 <li><b>ติดตาม/ทวงถาม</b> สร้างข้อความรายบุคคลหรือรวม คัดลอกไปส่ง LINE ระบบบันทึกวันที่แจ้งเตือนล่าสุด</li>
 <li><b>รายงาน</b> 6 ประเภท ส่งออก Excel / CSV / PDF · <b>ประวัติการแก้ไข</b> ทุกการเปลี่ยนแปลงพร้อมค่าก่อน/หลัง</li></ul>
-<h3>5. ความปลอดภัย</h3>
-<ul><li><b>รหัสส่วนจัดการ (ไม่บังคับ)</b> ตั้งได้ที่เมนูตั้งค่าระบบ ถ้าไม่ตั้ง ใครมีลิงก์ก็แก้ไขข้อมูลได้ — แนะนำให้ตั้งถ้าเผยแพร่ลิงก์</li>
-<li>รหัสเก็บเป็นค่า Hash · กรอกผิด 8 ครั้งล็อก 5 นาที · ลืมรหัส: เจ้าของ Google Sheet เรียกใช้ฟังก์ชัน <kbd>resetManagePin</kbd> ใน Apps Script</li>
-<li>ส่วนดูสถานะไม่แสดงเบอร์โทร/LINE · ทุกการเปลี่ยนแปลงบันทึกในชีต AuditLog · ป้องกันการบันทึกยอดซ้ำและยอดเกิน</li>
+<h3>5. ข้อมูลและการตรวจสอบย้อนหลัง</h3>
+<ul><li>ไม่มีการเข้าสู่ระบบ — ใครเปิดไฟล์ครบทุกส่วนได้ก็ใช้ส่วนจัดการได้ จึงควรเก็บไฟล์ครบทุกส่วนไว้ใช้เอง และเผยแพร่เฉพาะ <b>ไฟล์สำหรับสมาชิก</b></li>
+<li>ส่วนดูสถานะไม่แสดงเบอร์โทร/LINE · ทุกการเปลี่ยนแปลงบันทึกในชีต AuditLog พร้อมชื่อผู้บันทึก · ป้องกันการบันทึกยอดซ้ำและยอดเกิน</li>
 <li>ไม่ควรแก้ข้อมูลในชีตโดยตรง ให้แก้ผ่านระบบเพื่อให้มีประวัติ</li></ul>
 <h3>6. แก้ปัญหาที่พบบ่อย</h3>
 <ul><li><b>เชื่อมต่อไม่ได้</b> — ใช้ URL ที่ลงท้ายด้วย /exec และตั้งผู้มีสิทธิ์เข้าถึงเป็น “ทุกคน”</li>
